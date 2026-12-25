@@ -47,12 +47,16 @@ function updateViewport() {
   if (height > 0) root.style.setProperty('--app-height', `${height}px`)
 
   // The browser and Telegram can both report the same system inset.
+  let verticalInsets = 0
   for (const side of ['top', 'right', 'bottom', 'left'] as const) {
     const system = app?.safeAreaInset?.[side] ?? 0
     const content = app?.contentSafeAreaInset?.[side] ?? 0
     root.style.setProperty(`--safe-${side}`,
       `calc(max(env(safe-area-inset-${side}, 0px), ${system}px) + ${content}px)`)
+    if (side === 'top' || side === 'bottom') verticalInsets += system + content
   }
+  // Telegram's bottom sheet can shrink without changing the CSS media viewport.
+  if (height > 0) root.dataset.viewport = height - verticalInsets < 560 ? 'compact' : 'regular'
 }
 
 let registered: WebApp | undefined
