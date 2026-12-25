@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Туса! — 12 игр для компании</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <main>
+    <div id="home">
+      <header>
+        <div class="brand"><svg aria-hidden="true" viewBox="0 0 64 64" width="57" height="57">
+          <g transform="rotate(-13 32 32)" stroke="#201d38" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+            <path fill="#ffb02d" d="M28 10Q32 4 36 11L43 22L57 25Q64 27 58 34L49 43L49 56Q48 64 40 60L29 54L16 58Q9 60 11 51L14 38L5 27Q1 20 9 19L22 18Z"/>
+            <path fill="#ffda3e" d="M29 5Q33 0 37 6L44 18L57 21Q64 23 58 30L49 39L49 52Q48 60 40 56L29 50L16 54Q9 56 11 47L14 34L5 23Q1 16 9 15L22 14Z"/>
+            <path d="M24 25V29M38 26V30M25 36Q30 42 36 36" fill="none" stroke-width="4"/>
+          </g></svg>Туса!</div>
+        <nav class="tabs" aria-label="Режим">
+          <button id="solo" aria-pressed="true"><i data-icon="pad"></i>Мини-игры</button>
+          <button id="cup" aria-pressed="false"><i data-icon="trophy"></i>Турнир</button>
+        </nav>
+        <div class="tools">
+          <button class="round audio" aria-label="Выключить звук"></button>
+          <button class="round" id="help" aria-label="Как играть"><i data-icon="help"></i></button>
+        </div>
+      </header>
+      <section class="layout">
+        <article class="feature box">
+          <canvas id="poster" aria-hidden="true"></canvas>
+          <div class="copy">
+            <div class="category" id="category"></div>
+            <h1 id="title"></h1>
+            <p id="summary"></p>
+            <div id="binding"></div>
+          </div>
+        </article>
+        <div class="settings box">
+          <div class="between"><h2>Игроки</h2><div class="count" aria-label="Число игроков"><button>2</button><button>3</button><button>4</button></div></div>
+          <div id="roster"></div>
+          <div id="teamField" hidden><label><input id="teams" type="checkbox"> Футбол 2×2</label><span>1 + 3 против 2 + 4</span></div>
+          <button class="primary" id="play"><i data-icon="play"></i><span>Играть</span></button>
+        </div>
+      </section>
+      <section id="library">
+        <div class="between library-head"><h2>Все игры <span>12</span></h2>
+          <button id="random"><i data-icon="dice"></i>Случайная игра</button>
+        </div>
+        <div id="games"></div>
+      </section>
+    </div>
+    <div id="game" hidden>
+      <div class="playtop between">
+        <button class="round" id="back" aria-label="В меню"><i data-icon="home"></i></button>
+        <div class="where"><small id="round"></small><h2 id="gt"></h2></div>
+        <div class="tools">
+          <div id="clock"></div>
+          <button class="round audio" aria-label="Выключить звук"></button>
+          <button class="round" id="pause" aria-label="Пауза"><i data-icon="pause"></i></button>
+        </div>
+      </div>
+      <div id="hud"></div>
+      <div class="field box">
+        <canvas id="scene" width="1440" height="900"></canvas>
+        <div id="countdown" hidden></div>
+      </div>
+      <div id="actions"></div>
+      <div id="explain"></div>
+    </div>
+  </main>
+  <dialog id="dialog" class="box"></dialog>
+  <script>/*JS*/</script>
+</body>
+</html>
