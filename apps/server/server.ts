@@ -13,6 +13,7 @@ export interface Settings {
   assets?: string
   token: string
   webhookSecret?: string
+  webhookMinDate?: number
 }
 
 export function createPartyServer(
@@ -29,7 +30,8 @@ export function createPartyServer(
   const party = new Party(games, development)
   const serve = settings.assets && loadAssets(settings.assets)
   const handleTelegram = !development && settings.webhookSecret ? telegramWebhook({
-    origin, secret: settings.webhookSecret, sendMessage: sendTelegramMessage ?? telegramSender(token),
+    origin, secret: settings.webhookSecret, now, notBefore: settings.webhookMinDate,
+    sendMessage: sendTelegramMessage ?? telegramSender(token),
   }) : undefined
   const http = createServer((req, res) => {
     if (req.url === TELEGRAM_WEBHOOK_PATH && handleTelegram) {

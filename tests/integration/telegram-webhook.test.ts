@@ -8,9 +8,10 @@ import { TELEGRAM_WEBHOOK_PATH, startReply, telegramSender, type BotMessage } fr
 const secret = 'fixture_webhook_key_not_for_real_use'
 const token = '100:test_only'
 const origin = 'https://party.example'
-const update = (text: string, id = 1, type = 'private') => ({
+const clock = 1_800_000_000
+const update = (text: string, id = 1, type = 'private', date = clock) => ({
   update_id: id,
-  message: { chat: { id: 12345, type }, text, from: { is_bot: false } },
+  message: { chat: { id: 12345, type }, date, text, from: { is_bot: false } },
 })
 
 test('/start gives a short explanation, a room button and manual recovery', () => {
@@ -33,9 +34,9 @@ test('/start gives a short explanation, a room button and manual recovery', () =
   }]) assert.equal(startReply(raw, origin), null)
 })
 
-async function listen(t: TestContext, enabled: boolean, send: (msg: BotMessage) => Promise<boolean>) {
-  const config = { development: false, token, origin, webhookSecret: enabled ? secret : undefined }
-  const server = createPartyServer(config, [], Date.now, send)
+async function listen(t: TestContext, enabled: boolean, send: (msg: BotMessage) => Promise<boolean>, webhookMinDate?: number) {
+  const config = { development: false, token, origin, webhookSecret: enabled ? secret : undefined, webhookMinDate }
+  const server = createPartyServer(config, [], () => clock * 1000, send)
   server.http.listen(0, '127.0.0.1')
   await once(server.http, 'listening')
   t.after(() => server.stop())
@@ -54,6 +55,8 @@ test('disabled webhook has no handler; health remains available', async t => {
   assert.equal((await post(update('/start'))).status, 404)
   assert.equal(await (await fetch(base + '/health')).text(), 'ok')
   assert.equal(settings({ NODE_ENV: 'development', TELEGRAM_WEBHOOK_SECRET: secret }).webhookSecret, undefined)
+  assert.equal(settings({ TELEGRAM_WEBHOOK_SECRET: secret, TELEGRAM_WEBHOOK_MIN_DATE: String(clock) }).webhookMinDate, clock)
+  assert.throws(() => settings({ TELEGRAM_WEBHOOK_SECRET: secret, TELEGRAM_WEBHOOK_MIN_DATE: '-1' }), /Invalid TELEGRAM_WEBHOOK_MIN_DATE/)
   assert.throws(() => createPartyServer({ development: false, token, origin, webhookSecret: 'short' }, []), /Invalid TELEGRAM_WEBHOOK_SECRET/)
 })
 
@@ -77,6 +80,30 @@ test('secure HTTP webhook responds once to concurrent retried update IDs', async
   assert.equal(messages[0]?.reply_markup.inline_keyboard[0]?.[0]?.web_app.url, origin + '/?room=ABC234')
 })
 
+test('already queued, malformed and future /start updates get acknowledged without a reply', async t => {
+  const messages: BotMessage[] = []
+  const { post } = await listen(t, true, async reply => { messages.push(reply); return true })
+  const commands = [
+    update('/start', 1, 'private', clock - 601),
+    update('/start', 2, 'private', clock + 31),
+    { update_id: 3, message: { ...update('/start').message, date: undefined } },
+  ]
+  for (const command of commands) assert.equal((await post(command)).status, 200)
+  assert.equal(messages.length, 0)
+  assert.equal((await post(update('/start', 4, 'private', clock - 600))).status, 200)
+  assert.equal((await post(update('/start', 5, 'private', clock + 30))).status, 200)
+  assert.equal(messages.length, 2)
+})
+
+test('deployment cutoff can reject Telegram messages queued just before activation too', async t => {
+  let calls = 0
+  const { post } = await listen(t, true, async () => { calls++; return true }, clock - 10)
+  assert.equal((await post(update('/start', 1, 'private', clock - 11))).status, 200)
+  assert.equal(calls, 0)
+  assert.equal((await post(update('/start', 2, 'private', clock - 10))).status, 200)
+  assert.equal(calls, 1)
+})
+
 test('failed delivery returns 502 so Telegram can retry the same update', async t => {
   let calls = 0
   const { post } = await listen(t, true, async () => ++calls > 1)
@@ -97,5 +124,9 @@ test('Bot API sender posts valid JSON, preserves failures, never actually connec
   }
   assert.equal(await telegramSender(token, fakeFetch)(reply), true)
   assert.equal(await telegramSender(token, async () => Response.json({ ok: false }, { status: 429 }))(reply), false)
+  const refusal = (description: string) => Response.json({ ok: false, error_code: 403, description }, { status: 403 })
+  assert.equal(await telegramSender(token, async () => refusal('Forbidden: bot was blocked by the user'))(reply), true)
+  assert.equal(await telegramSender(token, async () => refusal('Forbidden: user is deactivated'))(reply), true)
+  assert.equal(await telegramSender(token, async () => refusal('Forbidden: unexpected permission denied'))(reply), false)
   assert.equal(await telegramSender(token, async () => { throw new Error('Host unavailable') })(reply), false)
 })
