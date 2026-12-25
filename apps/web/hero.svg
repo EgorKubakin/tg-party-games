@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 290" fill="none">
+  <title>На кнопках</title>
+  <defs>
+    <path id="star" d="M0-15Q2-3 13 0Q3 1 0 15Q-3 2-13 0Q-2-3 0-15Z"/>
+    <g id="title" fill-rule="evenodd">
+      <path d="M0 0H14V19L25 0H41L26 25 42 52H25L14 32V52H0Z"/>
+      <path d="M46 0H60V19H72V0H86V52H72V32H60V52H46Z"/>
+      <path d="M91 14Q91 0 105 0H120Q134 0 134 14V38Q134 52 120 52H105Q91 52 91 38ZM106 16V36Q106 40 110 40H115Q119 40 119 36V16Q119 12 115 12H110Q106 12 106 16"/>
+      <path d="M139 0H179V52H165V13H153V52H139Z"/>
+      <path d="M184 0H198V19L209 0H225L210 25 226 52H209L198 32V52H184Z"/>
+      <path d="M238 0H260L272 52H257L255 43H242L240 52H226ZM248 12L244 32H253Z"/>
+      <path d="M271 0H287L294 15L301 0H317L303 25L318 52H301L294 36L287 52H271L285 25Z"/>
+    </g>
+    <path id="na" fill-rule="evenodd" d="M0 0H15V20H29V0H44V55H29V34H15V55H0ZM62 0H85L98 55H82L80 45H66L64 55H48ZM73 13L68 33H78Z"/>
+  </defs>
+  <g stroke="#251b42" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M83 178L31 117 81 122 71 64 146 98 213 42 222 88 299 60 275 129 335 133 282 209Z" fill="#9968fa" stroke-width="4"/>
+    <g fill="#fffbed" stroke-width="3">
+      <use xlink:href="#star" x="53" y="66"/>
+      <use xlink:href="#star" x="299" y="26"/>
+      <use xlink:href="#star" x="314" y="174"/>
+      <use xlink:href="#star" x="96" y="166"/>
+      <path d="M129 7l5 14m-29 0 13 9m151 20 9-11m-8 20 14-3" fill="none" stroke-width="5"/>
+      <path d="M306 81l-12 25h14l-4 17 28-29h-16l9-13Z" fill="#ffdc55"/>
+      <circle cx="22" cy="167" r="6" fill="#ff8ca4"/><circle cx="255" cy="15" r="5" fill="#ff8ca4"/>
+    </g>
+    <g transform="rotate(13 211 86)" stroke-width="5">
+      <rect x="157" y="26" width="111" height="106" rx="32" fill="#58c179"/>
+      <rect x="157" y="19" width="111" height="98" rx="30" fill="#b3f58c"/>
+      <path d="M169 46q2-14 18-16" stroke="#edffd6" stroke-width="7"/>
+      <path d="M191 52v15m36-14 11 5-10 7" stroke-width="8"/>
+      <path d="M202 72q12 5 20-3-2 15-11 16-7 0-9-13" fill="#251b42" stroke-width="3"/>
+      <path d="M234 77h8m-59 0h6" stroke="#ff939d" stroke-width="7"/>
+    </g>
+    <g transform="rotate(-13 127 99)" stroke-width="5">
+      <rect x="68" y="50" width="125" height="108" rx="30" fill="#ee963c"/>
+      <rect x="68" y="39" width="125" height="105" rx="30" fill="#ffdc55"/>
+      <path d="M81 67q3-15 20-17" stroke="#fff8bb" stroke-width="7"/>
+      <path d="M115 74v14m43-14v14" stroke-width="10"/>
+      <path d="M125 94q12 16 23 0" stroke-width="5"/>
+      <path d="M100 99h9m54 0h9" stroke="#ff9374" stroke-width="8"/>
+    </g>
+    <g transform="translate(21 206) rotate(-4 155 20)">
+      <g transform="translate(111 -58) skewX(-5)">
+        <use xlink:href="#na" y="6" fill="#251b42" stroke-width="13"/>
+        <use xlink:href="#na" fill="#ffdc55" stroke-width="11"/>
+        <use xlink:href="#na" fill="#ffdc55" stroke="none"/>
+      </g>
+      <g transform="skewX(-5)">
+        <use xlink:href="#title" y="8" fill="#251b42" stroke-width="14"/>
+        <use xlink:href="#title" y="5" fill="#9b76fc" stroke="#9b76fc" stroke-width="5"/>
+        <use xlink:href="#title" fill="#251b42" stroke-width="11"/>
+        <use xlink:href="#title" fill="#fffced" stroke="#fffced" stroke-width="1.2"/>
+      </g>
+    </g>
+    <g stroke-width="4"><path d="M239 161l15-24-2 15 23-7-30 25 5-13Z" fill="#ffda5a"/>
+      <path d="M57 179l13 6m-28 5 9 1m212-16 13-5" stroke-width="5"/>
+    </g>
+  </g>
+</svg>
