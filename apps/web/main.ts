@@ -2,7 +2,7 @@
 import './style.css'
 import { createArena } from './arena.ts'
 import { Connection, type View } from './connection.ts'
-import { copyText, getInitData, inviteLink, platformReady, preparePlatform, shareInvite, showBack } from './telegram.ts'
+import { copyText, getInitData, inviteLink, platformReady, preparePlatform, setArenaGestureLock, shareInvite, showBack } from './telegram.ts'
 import { button, el, tool } from './ui.ts'
 import { createBoard } from './board.ts'
 import { canStart, clock, codeError, messages, normalizeCode } from './model.ts'
@@ -245,6 +245,7 @@ function render(next: View) {
     }
     tick()
   }
+  setArenaGestureLock(online && room?.phase === 'playing' && !!room.arena)
   showBack(online && (sheet.open || !!room || hasInvite()), online && !!room)
   if (online && error) {
     if (room) notify(errorMessage(error))

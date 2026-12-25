@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import {
-  copyText, getInitData, inviteLink, platformReady, preparePlatform, shareInvite, showBack,
+  copyText, getInitData, inviteLink, platformReady, preparePlatform, setArenaGestureLock, shareInvite, showBack,
 } from './telegram.ts'
 
 const link = 'https://t.me/Party_Bot?startapp=ABC234'
@@ -149,4 +149,46 @@ test('compact layout follows the live Telegram height and insets, not just the b
   listeners.get('visual:resize')!()
   assert.equal(styles.get('--app-height'), '420px')
   assert.equal(dataset.viewport, 'compact')
+})
+
+test('live arenas disable Telegram vertical swipes once and restore them when the arena ends', t => {
+  const calls: string[] = []
+  const app = {
+    initData: 'fixture',
+    isVersionAtLeast: (version: string) => version === '7.7',
+    isVerticalSwipesEnabled: true,
+    disableVerticalSwipes() { this.isVerticalSwipesEnabled = false; calls.push('lock') },
+    enableVerticalSwipes() { this.isVerticalSwipesEnabled = true; calls.push('unlock') },
+  }
+  browser(t, { Telegram: { WebApp: app } })
+  setArenaGestureLock(false) // Lobby
+  setArenaGestureLock(true)
+  setArenaGestureLock(true) // Frequent snapshots
+  assert.equal(app.isVerticalSwipesEnabled, false)
+  setArenaGestureLock(false) // Round ended or disconnected
+  setArenaGestureLock(false)
+  assert.equal(app.isVerticalSwipesEnabled, true)
+  setArenaGestureLock(true) // Next round or reconnected
+  setArenaGestureLock(false)
+  assert.deepEqual(calls, ['lock', 'unlock', 'lock', 'unlock'])
+})
+
+test('old, partial and externally disabled Telegram bridges are left untouched', t => {
+  const unexpected = () => { throw new Error('Unwanted gesture change') }
+  const old = {
+    isVersionAtLeast: () => false,
+    disableVerticalSwipes: unexpected,
+    enableVerticalSwipes: unexpected,
+  }
+  const host: { Telegram?: { WebApp: object } } = {}
+  browser(t, host)
+  setArenaGestureLock(true)
+  host.Telegram = { WebApp: old }
+  setArenaGestureLock(true)
+  setArenaGestureLock(false)
+  host.Telegram.WebApp = { isVersionAtLeast: () => true, disableVerticalSwipes: unexpected }
+  setArenaGestureLock(true)
+  host.Telegram.WebApp = { ...old, isVersionAtLeast: () => true, isVerticalSwipesEnabled: false }
+  setArenaGestureLock(true)
+  setArenaGestureLock(false)
 })

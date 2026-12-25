@@ -21,6 +21,9 @@ interface WebApp {
     show(): void
     hide(): void
   }
+  isVerticalSwipesEnabled?: boolean
+  disableVerticalSwipes?(): void
+  enableVerticalSwipes?(): void
   isClosingConfirmationEnabled?: boolean
   enableClosingConfirmation?(): void
   disableClosingConfirmation?(): void
@@ -90,6 +93,22 @@ export function showBack(visible: boolean, inMatch: boolean): void {
   if (app.isVersionAtLeast('6.2') && app.isClosingConfirmationEnabled !== inMatch) {
     if (inMatch) app.enableClosingConfirmation?.()
     else app.disableClosingConfirmation?.()
+  }
+}
+
+// CSS touch-action controls the web page, not Telegram's native sheet gesture.
+const swipeLocks = new WeakSet<WebApp>()
+
+export function setArenaGestureLock(active: boolean): void {
+  const app = bridge()
+  if (!app?.isVersionAtLeast?.('7.7') || !app.disableVerticalSwipes || !app.enableVerticalSwipes) return
+  if (active) {
+    if (swipeLocks.has(app) || app.isVerticalSwipesEnabled === false) return
+    app.disableVerticalSwipes()
+    swipeLocks.add(app)
+  } else if (swipeLocks.has(app)) {
+    app.enableVerticalSwipes()
+    swipeLocks.delete(app)
   }
 }
 
