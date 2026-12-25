@@ -13,6 +13,14 @@ const sheet = document.querySelector<HTMLDialogElement>('#sheet')!
 const cover = document.querySelector<HTMLElement>('#cover')!
 const notice = document.querySelector<HTMLElement>('#notice')!
 const bot = import.meta.env.VITE_BOT_USERNAME ?? ''
+const connectionQuality = el('small', 'count')
+connectionQuality.hidden = true
+connectionQuality.title = 'Время туда и обратно от телефона до игрового сервера'
+
+function showRoundTrip(roundTripMs: number | null) {
+  connectionQuality.hidden = roundTripMs === null
+  if (roundTripMs !== null) connectionQuality.textContent = 'Пинг ' + roundTripMs + ' мс'
+}
 let connection: Connection | undefined
 let state: View
 let board: (ReturnType<typeof createBoard> & { roundId: string }) | undefined
@@ -243,7 +251,14 @@ function render(next: View) {
       arena = undefined
       board = undefined
       app.dataset.phase = room?.phase ?? 'home'
-      app.replaceChildren(mount())
+      const screen = mount()
+      if (!room || room.phase === 'lobby') {
+        // Keep this out of the round controls, and update it independently
+        // from game snapshots to avoid remounts on every heartbeat.
+        const header = screen.querySelector('header')
+        if (header?.lastElementChild) header.lastElementChild.before(connectionQuality)
+      }
+      app.replaceChildren(screen)
     }
     if (room?.phase === 'playing') {
       if (arena) arena.update(room)
@@ -272,14 +287,14 @@ async function start() {
       render(demo.view)
       return
     }
-    connection = new Connection({ url: 'ws://127.0.0.1:3000/ws', login: local.localLogin(params.get('dev')), update: render })
+    connection = new Connection({ url: 'ws://127.0.0.1:3000/ws', login: local.localLogin(params.get('dev')), update: render, network: showRoundTrip })
   } else {
     const initData = getInitData()
     if (!initData) {
       render({ status: 'denied', error: 'AUTH', room: null, selfId: '', startCode: null })
       return
     }
-    connection = new Connection({ url: 'wss://' + location.host + '/ws', login: { type: 'auth', initData }, update: render })
+    connection = new Connection({ url: 'wss://' + location.host + '/ws', login: { type: 'auth', initData }, update: render, network: showRoundTrip })
   }
   connection.connect()
   setInterval(tick, 100)

@@ -23,12 +23,12 @@ class Socket extends EventTarget {
   }
 }
 
-function setup(t: TestContext) {
+function setup(t: TestContext, network?: (roundTripMs: number | null) => void) {
   const sockets: Socket[] = []
   let view: View
   const login = { type: 'auth', initData: 'raw=%20+%26' } as const
   const client = new Connection({
-    url: 'ws://127.0.0.1:3000/ws', login, update: state => { view = state },
+    url: 'ws://127.0.0.1:3000/ws', login, update: state => { view = state }, network,
   }, () => {
     const socket = new Socket()
     sockets.push(socket)
@@ -198,4 +198,55 @@ test('arena uses the last server sequence and ignores input after disconnect', t
   assert.deepEqual(socket.sent.at(-1), { type: 'control', roundId, seq: 14, ...input })
   socket.close()
   assert.equal(client.control(roundId, input), false)
+})
+
+test('network estimate uses authenticated heartbeat, ignores stale replies and clears on disconnect', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let monotonic = 100
+  t.mock.method(performance, 'now', () => monotonic)
+  t.mock.method(Date, 'now', () => 1_790_000_000_000)
+  const estimates: Array<number | null> = []
+  const { socket, current } = setup(t, rtt => estimates.push(rtt))
+  socket.frame(welcome)
+  assert.deepEqual(estimates, [])
+  socket.frame(lobby)
+  let prev = -1
+  for (const ms of [220, 230, 900, 200, 210, 190]) {
+    const ping = socket.sent.at(-1)!
+    assert.equal(ping.type, 'ping')
+    assert.ok(ping.sentAt > prev)
+    const before: number = estimates.length
+    socket.frame({ type: 'pong', sentAt: ping.sentAt - 1, now: lobby.now })
+    assert.equal(estimates.length, before)
+    prev = ping.sentAt
+    monotonic += ms
+    socket.frame({ type: 'pong', sentAt: ping.sentAt, now: lobby.now })
+    t.mock.timers.tick(5000)
+  }
+  assert.deepEqual(estimates, [220, 225, 230, 225, 220, 210])
+  assert.equal(current().status, 'online')
+  socket.close()
+  assert.equal(estimates.at(-1), null)
+})
+
+test('network estimate ignores delayed callbacks after a suspended page', t => {
+  let monotonic = 0
+  t.mock.method(performance, 'now', () => monotonic)
+  const estimates: Array<number | null> = []
+  const { client, socket } = setup(t, rtt => estimates.push(rtt))
+  socket.frame(welcome)
+  socket.frame(lobby)
+  const ping = socket.sent.at(-1)!
+  assert.equal(ping.type, 'ping')
+  monotonic = 4501
+  socket.frame({ type: 'pong', sentAt: ping.sentAt, now: lobby.now })
+  assert.deepEqual(estimates, [])
+  client.resume()
+  const resumePing = socket.sent.at(-1)!
+  assert.equal(resumePing.type, 'ping')
+  monotonic += 180
+  socket.frame({ type: 'pong', sentAt: resumePing.sentAt, now: lobby.now })
+  assert.deepEqual(estimates, [180])
+  client.resume()
+  assert.deepEqual(estimates, [180, null])
 })

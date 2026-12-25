@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { WebSocket } from 'ws'
 import { createPartyServer } from '../../apps/server/server.ts'
+import { Connection } from '../../apps/web/connection.ts'
 import { settings } from '../../apps/server/settings.ts'
 import { MAX_AGE_SECONDS, telegramIdentity } from '../../apps/server/auth.ts'
 import {
@@ -73,7 +74,7 @@ async function listen(t: TestContext, development: boolean) {
     return { ws, send, read, login, state }
   }
   return {
-    connect, advance(ms: number) { clock += ms; server.party.tick(clock) },
+    connect, url, advance(ms: number) { clock += ms; server.party.tick(clock) },
   }
 }
 
@@ -114,6 +115,9 @@ test('two actual WebSockets complete a short local match and rematch', async t =
 test('production requires trusted origin and signed login, no dev mode', async t => {
   const { connect } = await listen(t, false)
   await assert.rejects(connect('https://unrelated.example'), /403/)
+  const pingOnly = await connect()
+  pingOnly.send({ type: 'ping', sentAt: epoch })
+  assert.equal((await pingOnly.read('error')).code, 'AUTH')
   const guest = await connect()
   guest.send({ type: 'dev', id: 'visitor', name: 'visitor' })
   assert.equal((await guest.read('error')).code, 'AUTH')
@@ -136,7 +140,9 @@ test('production requires trusted origin and signed login, no dev mode', async t
   assert.equal((await b.state()).code, room.code)
   assert.equal((await replaced)[0], 4001)
   b.send({ type: 'ping', sentAt: epoch })
-  assert.equal((await b.read('pong')).now, epoch)
+  const pong = await b.read('pong')
+  assert.equal(pong.sentAt, epoch)
+  assert.equal(pong.now, epoch)
 })
 
 test('frames are size limited and excessive commands trigger rate limiting', async t => {
@@ -150,4 +156,35 @@ test('frames are size limited and excessive commands trigger rate limiting', asy
   for (let i = 0; i < 40; i++) b.send({ type: 'ping', sentAt: 0 })
   for (let i = 0; i < 39; i++) await b.read('pong')
   assert.equal((await b.read('error')).code, 'RATE_LIMIT')
+})
+
+test('the browser connection reports real authenticated WebSocket RTT without room or extra frames', async t => {
+  const { url } = await listen(t, true)
+  let socket: WebSocket | undefined
+  let settled: (ms: number) => void = () => {}
+  let online = false
+  let sampleCount = 0
+  const estimate = new Promise<number>(resolve => { settled = resolve })
+  const client = new Connection({
+    url,
+    login: { type: 'dev', id: 'net-probe', name: 'Тест' },
+    update: view => { online = view.status === 'online' },
+    network: rtt => {
+      if (rtt !== null) {
+        sampleCount++
+        settled(rtt)
+      }
+    },
+  }, addr => {
+    socket = new WebSocket(addr, { origin: dev.origin })
+    return socket as unknown as globalThis.WebSocket
+  })
+  t.after(() => { client.stop(); socket?.terminate() })
+  const guard = setTimeout(() => settled(-1), 2000)
+  t.after(() => clearTimeout(guard))
+  client.connect()
+  const rtt = await estimate
+  assert.ok(rtt >= 0 && rtt < 2000, 'heartbeat returned a bounded estimate')
+  assert.equal(online, true)
+  assert.equal(sampleCount, 1)
 })

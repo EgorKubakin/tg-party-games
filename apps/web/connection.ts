@@ -14,12 +14,14 @@ interface Options {
   url: string
   login: Login
   update: (view: View) => void
+  network?: (roundTripMs: number | null) => void
 }
 interface Session {
   socket: WebSocket
   welcome?: Extract<ServerMessage, { type: 'welcome' }>
   synced: boolean
   ping?: { sentAt: number, start: number }
+  lastPingSentAt?: number
 }
 
 export class Connection {
@@ -34,6 +36,8 @@ export class Connection {
   private offset = Date.now() - performance.now()
   private seq = 0
   private invitationConsumed = false
+  private roundTrips: number[] = []
+  private networkMs: number | null = null
 
   constructor(options: Options, open = (url: string) => new WebSocket(url)) {
     this.options = options
@@ -51,10 +55,34 @@ export class Connection {
     this.timer = setTimeout(action, ms)
   }
 
+  private reportNetwork(rtt: number | null) {
+    if (rtt === this.networkMs) return
+    this.networkMs = rtt
+    this.options.network?.(rtt)
+  }
+
+  private resetNetwork() {
+    this.roundTrips.length = 0
+    this.reportNetwork(null)
+  }
+
+  private recordNetwork(sampleMs: number) {
+    // performance.now is monotonic. A suspended page can still dispatch a
+    // queued pong before its timer; don't show that pause as network latency.
+    if (!Number.isFinite(sampleMs) || sampleMs < 0 || sampleMs >= 4500) return
+    this.roundTrips.push(sampleMs)
+    if (this.roundTrips.length > 5) this.roundTrips.shift()
+    const ordered = [...this.roundTrips].sort((a, b) => a - b)
+    const middle = Math.floor(ordered.length / 2)
+    const value = ordered.length % 2 ? ordered[middle]! : (ordered[middle - 1]! + ordered[middle]!) / 2
+    this.reportNetwork(Math.round(value))
+  }
+
   private detach() {
     clearTimeout(this.timer)
     const old = this.session
     this.session = undefined
+    this.resetNetwork()
     old?.socket.close()
   }
 
@@ -120,6 +148,7 @@ export class Connection {
     // Wait for queued snapshots before re-enabling input. Reopening a live
     // socket on every visibility change would reset readiness in the lobby.
     if (this.view.status === 'online' && this.session.socket.readyState === WebSocket.OPEN) {
+      this.resetNetwork()
       this.update({ status: 'reconnecting' })
       this.ping()
     }
@@ -128,7 +157,8 @@ export class Connection {
   private ping() {
     if (!this.session) return
     // A visibility event can coincide with a heartbeat in the same millisecond.
-    const sentAt = Math.max(Date.now(), (this.session.ping?.sentAt ?? 0) + 1)
+    const sentAt = Math.max(Date.now(), (this.session.lastPingSentAt ?? 0) + 1)
+    this.session.lastPingSentAt = sentAt
     this.session.ping = { sentAt, start: performance.now() }
     this.schedule(4500, () => this.disconnected())
     this.write({ type: 'ping', sentAt })
@@ -164,7 +194,12 @@ export class Connection {
     const time = performance.now()
     if (msg.type === 'pong') {
       if (session.ping?.sentAt !== msg.sentAt) return
-      this.offset = msg.now - (time + session.ping.start) / 2
+      const start = session.ping.start
+      const sample = time - start
+      if (sample >= 0 && sample < 4500) {
+        this.offset = msg.now - (time + start) / 2
+        this.recordNetwork(sample)
+      }
       session.ping = undefined
       this.schedule(5000, () => this.ping())
       if (this.view.status === 'reconnecting') this.update({ status: 'online' })
