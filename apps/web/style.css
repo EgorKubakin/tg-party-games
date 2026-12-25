@@ -31,7 +31,7 @@ body {
   overscroll-behavior: none;
   line-height: 1.35;
 }
-button, input { font: inherit; color: inherit }
+button, input, textarea { font: inherit; color: inherit }
 button, .input, .manual-copy {
   border: var(--stroke);
   border-radius: 18px;
@@ -130,6 +130,7 @@ dialog::backdrop, #cover { background: #160d34a8 }
 dialog h2 { font-size: 22px }
 dialog p, .panel p { font-weight: 550 }
 .input, .manual-copy { width: 100%; text-align: center; font-size: 16px }
+textarea.manual-copy { resize: vertical; text-align: left }
 .input { font: 800 30px/1.2 ui-monospace, monospace; letter-spacing: .1em; background: var(--base) }
 .input::placeholder { color: var(--quiet); opacity: .55 }
 .invalid { color: var(--danger) }

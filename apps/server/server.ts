@@ -5,15 +5,22 @@ import { WebSocket, WebSocketServer } from 'ws'
 import { clientMessage, type Game } from '../../packages/shared/index.ts'
 import { telegramIdentity } from './auth.ts'
 import { Party, type Peer } from './party.ts'
+import { TELEGRAM_WEBHOOK_PATH, telegramSender, telegramWebhook, type BotMessage } from './telegram-webhook.ts'
 
 export interface Settings {
   development: boolean
   origin: string
   assets?: string
   token: string
+  webhookSecret?: string
 }
 
-export function createPartyServer(settings: Settings, games: readonly Game[], now = Date.now) {
+export function createPartyServer(
+  settings: Settings,
+  games: readonly Game[],
+  now = Date.now,
+  sendTelegramMessage?: (reply: BotMessage) => Promise<boolean>,
+) {
   const { development, origin, token } = settings
   if (!development && !token.trim()) throw new Error('BOT_TOKEN is required')
   if (new URL(origin).origin !== origin || (!development && !origin.startsWith('https://'))) {
@@ -21,8 +28,16 @@ export function createPartyServer(settings: Settings, games: readonly Game[], no
   }
   const party = new Party(games, development)
   const serve = settings.assets && loadAssets(settings.assets)
+  const handleTelegram = !development && settings.webhookSecret ? telegramWebhook({
+    origin, secret: settings.webhookSecret, sendMessage: sendTelegramMessage ?? telegramSender(token),
+  }) : undefined
   const http = createServer((req, res) => {
-    if (req.url === '/health' && req.method === 'GET') res.writeHead(200).end('ok')
+    if (req.url === TELEGRAM_WEBHOOK_PATH && handleTelegram) {
+      void handleTelegram(req, res).catch(() => {
+        if (!res.headersSent) res.writeHead(500).end()
+        else res.end()
+      })
+    } else if (req.url === '/health' && req.method === 'GET') res.writeHead(200).end('ok')
     else if (serve) serve(req, res)
     else res.writeHead(404).end()
   })

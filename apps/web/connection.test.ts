@@ -23,12 +23,12 @@ class Socket extends EventTarget {
   }
 }
 
-function setup(t: TestContext, network?: (roundTripMs: number | null) => void) {
+function setup(t: TestContext, network?: (roundTripMs: number | null) => void, roomHint?: string) {
   const sockets: Socket[] = []
   let view: View
   const login = { type: 'auth', initData: 'raw=%20+%26' } as const
   const client = new Connection({
-    url: 'ws://127.0.0.1:3000/ws', login, update: state => { view = state }, network,
+    url: 'ws://127.0.0.1:3000/ws', login, update: state => { view = state }, network, roomHint,
   }, () => {
     const socket = new Socket()
     sockets.push(socket)
@@ -58,6 +58,30 @@ test('welcome is not actionable until state, a restored room takes priority over
   socket.frame(outside)
   assert.equal(current().startCode, null)
   assert.deepEqual(socket.sent.map(m => m.type), ['auth', 'ping', 'join'])
+})
+
+test('bot button fills a code after signed login without automatically moving rooms', t => {
+  const { socket, client, current } = setup(t, undefined, 'DEF234')
+  socket.frame({ ...welcome, startCode: null })
+  assert.equal(current().startCode, null)
+  socket.frame(outside)
+  assert.equal(current().startCode, 'DEF234')
+  assert.equal(socket.sent.some(frame => frame.type === 'join'), false)
+  assert.equal(client.send({ type: 'join', code: 'DEF234' }), true)
+  socket.frame({ type: 'error', code: 'NOT_FOUND' })
+  assert.equal(current().error, 'NOT_FOUND')
+  assert.equal(current().startCode, 'DEF234')
+  socket.frame(lobby)
+  assert.equal(current().startCode, null)
+  socket.frame(outside)
+  assert.equal(current().startCode, null)
+})
+
+test('signed Telegram launch takes priority over an unsigned query hint', t => {
+  const { socket, current } = setup(t, undefined, 'DEF234')
+  socket.frame(welcome)
+  socket.frame(outside)
+  assert.equal(current().startCode, welcome.startCode)
 })
 
 test('one press per tap, delayed acknowledgement, disabled button, task and round changes', t => {

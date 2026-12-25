@@ -1,4 +1,5 @@
 import { roomCode } from '../../packages/shared/index.ts'
+import { botName, inviteCode, invitePayload } from '../../packages/shared/telegram-invite.ts'
 
 type Insets = Partial<Record<'top' | 'right' | 'bottom' | 'left', number>>
 type Listener = () => void
@@ -144,26 +145,55 @@ export function platformReady(): void {
   app?.expand()
 }
 
-export function inviteLink(username: string, code: string): string | null {
-  const bot = username.trim().replace(/^@/, '')
-  if (!/^[a-z0-9_]{2,29}bot$/i.test(bot) || !roomCode.safeParse(code).success) return null
-  return `https://t.me/${bot}?startapp=${code}`
+type InviteMode = 'bot' | 'main'
+
+export function inviteLink(username: string, code: string, mode: InviteMode = 'main'): string | null {
+  const bot = botName(username)
+  if (!bot || !roomCode.safeParse(code).success) return null
+  return mode === 'bot'
+    ? `https://t.me/${bot}?start=${invitePayload(code)}`
+    : `https://t.me/${bot}?startapp=${code}`
+}
+
+export function launchRoomCode(search: string, hash = ''): string | null {
+  const params = new URLSearchParams(search)
+  const room = params.getAll('room')
+  if (room.length) return room.length === 1 ? inviteCode(room[0]) : null
+  // Telegram may provide this launch hint separately from initData. It only
+  // fills the room code; the server still verifies initData and room admission.
+  const query = params.getAll('tgWebAppStartParam')
+  const fallback = query.length ? query : new URLSearchParams(hash.replace(/^#/, '')).getAll('tgWebAppStartParam')
+  return fallback.length === 1 ? inviteCode(fallback[0]) : null
+}
+
+function inviteText(link: string): string | null {
+  try {
+    const url = new URL(link)
+    const bot = url.pathname.slice(1)
+    const mode: InviteMode = url.searchParams.has('start') ? 'bot' : 'main'
+    const code = inviteCode(url.searchParams.get(mode === 'bot' ? 'start' : 'startapp'))
+    if (!code || inviteLink(bot, code, mode) !== link) return null
+    return `Сыграем в PartyDash? Код комнаты: ${code}.\n` +
+      (mode === 'bot' ? 'По ссылке нажми «Старт», затем кнопку комнаты. ' : '') +
+      'Если ссылка не открылась: открой бота → «Играть» → «Ввести код».'
+  } catch { return null }
+}
+
+export function inviteMessage(link: string): string {
+  const text = inviteText(link)
+  return text ? text + '\n' + link : ''
 }
 
 export function shareInvite(link: string): boolean {
   const app = bridge()
   // Older clients close the Mini App when opening a Telegram link.
   if (!app?.isVersionAtLeast?.('7.0') || !app.openTelegramLink) return false
+  const text = inviteText(link)
+  if (!text) return false
   try {
-    const url = new URL(link)
-    const code = url.searchParams.get('startapp')
-    if (!code || inviteLink(url.pathname.slice(1), code) !== link) return false
-    const text = `Сыграем вместе? Код комнаты — ${code}`
     app.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`)
     return true
-  } catch {
-    return false
-  }
+  } catch { return false }
 }
 
 export async function copyText(text: string): Promise<boolean> {

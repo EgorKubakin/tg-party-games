@@ -3,7 +3,7 @@ import './style.css'
 import { ROUNDS } from '../../packages/shared/index.ts'
 import { createArena } from './arena.ts'
 import { Connection, type View } from './connection.ts'
-import { copyText, getInitData, inviteLink, platformReady, preparePlatform, setArenaGestureLock, shareInvite, showBack } from './telegram.ts'
+import { copyText, getInitData, inviteLink, inviteMessage, launchRoomCode, platformReady, preparePlatform, setArenaGestureLock, shareInvite, showBack } from './telegram.ts'
 import { button, el, tool } from './ui.ts'
 import { createBoard } from './board.ts'
 import { canStart, clock, codeError, messages, normalizeCode } from './model.ts'
@@ -14,6 +14,7 @@ const sheet = document.querySelector<HTMLDialogElement>('#sheet')!
 const cover = document.querySelector<HTMLElement>('#cover')!
 const notice = document.querySelector<HTMLElement>('#notice')!
 const bot = import.meta.env.VITE_BOT_USERNAME ?? ''
+const inviteMode = import.meta.env.VITE_TELEGRAM_INVITE_MODE === 'bot' ? 'bot' : 'main'
 const connectionQuality = el('small', 'count')
 connectionQuality.hidden = true
 connectionQuality.title = 'Время туда и обратно от телефона до игрового сервера'
@@ -109,7 +110,8 @@ async function copy(text: string, label: string) {
     sheet.close()
     notify(label + ' скопирован' + (label === 'Ссылка' ? 'а' : ''))
   } else {
-    const field = el('input', 'manual-copy')
+    const field = text.includes('\n') ? el('textarea', 'manual-copy') : el('input', 'manual-copy')
+    if (field instanceof HTMLTextAreaElement) field.rows = 5
     field.readOnly = true
     field.value = text
     field.setAttribute('aria-label', label)
@@ -119,14 +121,14 @@ async function copy(text: string, label: string) {
 }
 
 function invitation(code: string) {
-  const link = inviteLink(bot, code)
+  const link = inviteLink(bot, code, inviteMode)
   const items: HTMLElement[] = [el('p', '', 'Друзья могут ввести этот код на главном экране.'),
     el('strong', 'room-code', code)]
   if (link) {
     items.push(button('Поделиться в Telegram', () => {
       if (shareInvite(link)) sheet.close()
-      else void copy(code, 'Код')
-    }, 'primary', 'share'), button('Скопировать ссылку', () => copy(link, 'Ссылка'), 'secondary', 'copy'))
+      else void copy(inviteMessage(link), 'Текст приглашения')
+    }, 'primary', 'share'), button('Скопировать приглашение', () => copy(inviteMessage(link), 'Текст приглашения'), 'secondary', 'copy'))
   }
   items.push(button('Скопировать код', () => copy(code, 'Код'), link ? 'plain' : 'primary', 'copy'))
   displaySheet('Позвать друзей', ...items)
@@ -289,14 +291,14 @@ async function start() {
       render(demo.view)
       return
     }
-    connection = new Connection({ url: 'ws://127.0.0.1:3000/ws', login: local.localLogin(params.get('dev')), update: render, network: showRoundTrip })
+    connection = new Connection({ url: 'ws://127.0.0.1:3000/ws', login: local.localLogin(params.get('dev')), roomHint: launchRoomCode(location.search), update: render, network: showRoundTrip })
   } else {
     const initData = getInitData()
     if (!initData) {
       render({ status: 'denied', error: 'AUTH', room: null, selfId: '', startCode: null })
       return
     }
-    connection = new Connection({ url: 'wss://' + location.host + '/ws', login: { type: 'auth', initData }, update: render, network: showRoundTrip })
+    connection = new Connection({ url: 'wss://' + location.host + '/ws', login: { type: 'auth', initData }, roomHint: launchRoomCode(location.search, location.hash), update: render, network: showRoundTrip })
   }
   connection.connect()
   setInterval(tick, 100)

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import {
-  copyText, getInitData, inviteLink, platformReady, preparePlatform, setArenaGestureLock, shareInvite, showBack,
+  copyText, getInitData, inviteLink, inviteMessage, launchRoomCode, platformReady, preparePlatform, setArenaGestureLock, shareInvite, showBack,
 } from './telegram.ts'
 
 const link = 'https://t.me/Party_Bot?startapp=ABC234'
+const botLink = 'https://t.me/Party_Bot?start=room_ABC234'
 
 function browser(t: TestContext, value: object) {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'window')
@@ -22,6 +23,25 @@ test('invites contain only a public bot name and an unambiguous room code', () =
   }
   assert.equal(inviteLink('Party_Bot', 'ABC201'), null)
   assert.equal(inviteLink('Party_Bot', 'ABC234&mode=compact'), null)
+})
+
+test('bot chat invitation includes the code and manual fallback without Main Mini App settings', () => {
+  assert.equal(inviteLink('@Party_Bot', 'ABC234', 'bot'), botLink)
+  assert.match(inviteMessage(botLink), /Код комнаты: ABC234/)
+  assert.match(inviteMessage(botLink), /«Ввести код»/)
+  assert.ok(inviteMessage(botLink).endsWith(botLink))
+  assert.equal(inviteMessage('https://outside.example/Party_Bot?start=room_ABC234'), '')
+})
+
+test('launch hints accept a single room code or Telegram start hint, never a URL or ambiguous codes', () => {
+  assert.equal(launchRoomCode('?room=abc234'), 'ABC234')
+  assert.equal(launchRoomCode('?room=ABC234&tgWebAppStartParam=DEF234'), 'ABC234')
+  assert.equal(launchRoomCode('?tgWebAppStartParam=room_DEF234'), 'DEF234')
+  assert.equal(launchRoomCode('', '#tgWebAppStartParam=ABC234'), 'ABC234')
+  for (const search of ['?room=ABC201', '?room=ABC234&room=DEF234', '?room=https%3A%2F%2Fexample.org',
+    '?tgWebAppStartParam=ABC234&tgWebAppStartParam=DEF234', '?room=%3Cscript%3E']) {
+    assert.equal(launchRoomCode(search), null)
+  }
 })
 
 test('Telegram receives one encoded share link, older clients fall back to copying', t => {
@@ -42,6 +62,10 @@ test('Telegram receives one encoded share link, older clients fall back to copyi
   assert.equal(share.origin + share.pathname, 'https://t.me/share/url')
   assert.equal(share.searchParams.get('url'), link)
   assert.match(share.searchParams.get('text')!, /ABC234/)
+  assert.equal(shareInvite(botLink), true)
+  const botShare = new URL(opened[1]!)
+  assert.equal(botShare.searchParams.get('url'), botLink)
+  assert.match(botShare.searchParams.get('text')!, /ABC234/)
   app.openTelegramLink = () => { throw new Error('Unavailable') }
   assert.equal(shareInvite(link), false)
 })

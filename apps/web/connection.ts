@@ -1,3 +1,4 @@
+import { inviteCode } from '../../packages/shared/telegram-invite.ts'
 import { serverMessage, type Control, type ClientMessage, type ErrorCode, type Room, type ServerMessage } from '../../packages/shared/index.ts'
 
 export interface View {
@@ -15,6 +16,7 @@ interface Options {
   login: Login
   update: (view: View) => void
   network?: (roundTripMs: number | null) => void
+  roomHint?: string | null
 }
 interface Session {
   socket: WebSocket
@@ -222,7 +224,7 @@ export class Connection {
     }
     this.update({
       status: first ? 'online' : this.view.status, selfId, room, error: null,
-      startCode: this.invitationConsumed ? null : startCode,
+      startCode: this.invitationConsumed ? null : startCode ?? inviteCode(this.options.roomHint),
     })
     if (first && this.session === session) this.ping()
   }

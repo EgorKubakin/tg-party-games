@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import { roomCode } from '../../packages/shared/index.ts'
+import { inviteCode } from '../../packages/shared/telegram-invite.ts'
 
 const person = z.object({ id: z.int().positive(), first_name: z.string().trim().min(1) })
 export const MAX_AGE_SECONDS = 3600
@@ -38,6 +38,6 @@ export function telegramIdentity(raw: string, token: string, now: number): Ident
   return {
     id: createHmac('sha256', token).update(`player:${parsed.data.id}`).digest('hex'),
     name: parsed.data.first_name.slice(0, 64),
-    startCode: roomCode.safeParse(params.get('start_param')).data ?? null,
+    startCode: inviteCode(params.get('start_param')),
   }
 }
