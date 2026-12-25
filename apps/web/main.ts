@@ -2,6 +2,7 @@
 import './style.css'
 import { ROUNDS } from '../../packages/shared/index.ts'
 import { createArena } from './arena.ts'
+import { createLocalDuel } from './local-duel.ts'
 import { Connection, type View } from './connection.ts'
 import { copyText, getInitData, inviteLink, inviteMessage, launchRoomCode, platformReady, preparePlatform, setArenaGestureLock, shareInvite, showBack } from './telegram.ts'
 import { button, el, tool } from './ui.ts'
@@ -25,6 +26,7 @@ function showRoundTrip(roundTripMs: number | null) {
 }
 let connection: Connection | undefined
 let state: View
+let localDuel: ReturnType<typeof createLocalDuel> | undefined
 let board: (ReturnType<typeof createBoard> & { roundId: string }) | undefined
 let arena: ReturnType<typeof createArena> & { roundId: string } | undefined
 let demoNow: number | undefined
@@ -135,6 +137,7 @@ function invitation(code: string) {
 }
 
 function back() {
+  if (localDuel) return localDuel.back()
   if (sheet.open) return sheet.close()
   if (state.status !== 'online') return
   if (!state.room) {
@@ -164,17 +167,39 @@ function errorMessage(error: NonNullable<View['error']>) {
   return messages[error]
 }
 
+function enterLocalDuel() {
+  if (localDuel || state?.room) return
+  sheet.close()
+  notice.hidden = true
+  cover.hidden = true
+  app.inert = false
+  app.dataset.phase = 'same-device'
+  localDuel = createLocalDuel(() => {
+    localDuel = undefined
+    render(state)
+  })
+  app.replaceChildren(localDuel.node)
+  setArenaGestureLock(true)
+  showBack(true, false)
+}
+
+function localEntry() {
+  return button('Вдвоём на одном экране', enterLocalDuel, 'duel-entry', 'people')
+}
+
 function connectionPanel() {
   const { status, error, room } = state
   if (status === 'replaced') return el('div', 'panel', el('h2', '', 'Игра открыта в другом окне'),
     el('p', '', 'Продолжайте там. Эту вкладку можно закрыть.'))
   if (status === 'denied') return el('div', 'panel', el('h2', '', 'Вход не выполнен'),
-    el('p', '', errorMessage(error ?? 'AUTH')), button('Обновить', () => location.reload(), 'secondary', 'replay'))
+    el('p', '', 'Для онлайн-игр открой мини-приложение из Telegram.'), localEntry(),
+    button('Обновить', () => location.reload(), 'plain', 'replay'))
   const panel = el('div', 'panel', el('div', 'spinner'), el('h2', '',
     room ? 'Возвращаемся в игру' : status === 'offline' ? 'Сервер недоступен' : 'Подключаемся…'))
   if (status === 'offline') panel.append(
     el('p', '', 'Проверьте подключение. Пробуем снова автоматически.'),
     button('Повторить сейчас', () => connection?.retry(), 'secondary', 'replay'))
+  if (!room) panel.append(localEntry())
   return panel
 }
 
@@ -182,7 +207,7 @@ function mount() {
   const { selfId, room, startCode } = state
   if (!room) {
     return screens.home(hasInvite() ? startCode : null, {
-      create: () => send({ type: 'create' }), manual, help, dismiss: back,
+      create: () => send({ type: 'create' }), manual, help, dismiss: back, local: enterLocalDuel,
       accept: () => { if (startCode) send({ type: 'join', code: startCode }) },
     })
   }
@@ -231,6 +256,7 @@ function render(next: View) {
   const { room, status, error } = next
   pending = false
   state = next
+  if (localDuel) return
   const online = status === 'online'
   // Protect before the first touch, not after mounting the arena. A brief
   // reconnect/foreground sync does not end the round or turn gestures back on.
@@ -300,6 +326,7 @@ async function start() {
     }
     connection = new Connection({ url: 'wss://' + location.host + '/ws', login: { type: 'auth', initData }, roomHint: launchRoomCode(location.search, location.hash), update: render, network: showRoundTrip })
   }
+  render({ status: 'connecting', room: null, error: null, selfId: '', startCode: null })
   connection.connect()
   setInterval(tick, 100)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) connection?.resume() })

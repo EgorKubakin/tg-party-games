@@ -9,7 +9,7 @@ type Results = Extract<Room, { phase: 'results' }>
 type Finished = Extract<Room, { phase: 'finished' }>
 
 export function home(invite: string | null, actions: {
-  help: () => void, create: () => void, manual: () => void, accept: () => void, dismiss: () => void,
+  help: () => void, create: () => void, manual: () => void, accept: () => void, dismiss: () => void, local: () => void,
 }) {
   const logo = el('img', 'hero')
   logo.src = hero
@@ -20,8 +20,9 @@ export function home(invite: string | null, actions: {
   const choices = invite
     ? [button('Войти в ' + invite, actions.accept, 'primary', 'play'),
       button('На главную', actions.dismiss, 'plain', 'back')]
-    : [button('Создать комнату', actions.create, 'primary', 'plus'),
-      button('Ввести код', actions.manual, 'secondary', 'code')]
+    : [button('Создать онлайн-комнату', actions.create, 'primary', 'plus'),
+      button('Ввести код', actions.manual, 'secondary', 'code'),
+      button('Вдвоём на одном экране', actions.local, 'duel-entry', 'people')]
   return el('section', 'home screen', top,
     el('div', 'splash', el('h1', '', logo), el('h2', '', invite ? 'Вас зовут в игру' : '12 игр на компанию'), format),
     el('div', 'choices', ...choices))
