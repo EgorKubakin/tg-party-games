@@ -3,6 +3,12 @@ export const ink = '#201d38',
   palette = ['#42a6ff', '#ff6172', '#ffca38', '#47d7a5']
 export const dark = ['#1963cd', '#dd334e', '#e5851d', '#158d79']
 export let c: CanvasRenderingContext2D
+
+export function withContext<T>(ctx: CanvasRenderingContext2D, draw: () => T): T {
+  const previous = c
+  c = ctx
+  try { return draw() } finally { c = previous }
+}
 export function use(el: HTMLCanvasElement, w: number, h: number, ratio = 2) {
   const width = Math.max(1, Math.round(w * ratio)),
     height = Math.max(1, Math.round(h * ratio))
