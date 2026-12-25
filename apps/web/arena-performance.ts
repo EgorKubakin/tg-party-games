@@ -1,8 +1,30 @@
 import type { Control } from '../../packages/shared/index.ts'
 
 const zero: Control = { x: 0, y: 0, held: false }
-const MOVE_MS = 34 // Up to 29.5 moves/s; leave headroom for button edges and pings.
+const MOVE_MS = 34
+const TURN_MS = 12
+// Reserve a rare early send for deliberate turns without flooding the 40/s server budget.
+const TURN_COOLDOWN_MS = 150
+const JOYSTICK_RADIUS = 0.28
+const JOYSTICK_DEADZONE = 0.12
 const same = (a: Control, b: Control) => a.x === b.x && a.y === b.y && a.held === b.held
+
+/** Map the touch displacement smoothly from neutral to full speed, independent of pad size. */
+export function joystickVector(dx: number, dy: number, width: number, height: number) {
+  if (width <= 0 || height <= 0) return { x: 0, y: 0 }
+  const x = dx / (width * JOYSTICK_RADIUS), y = dy / (height * JOYSTICK_RADIUS)
+  const length = Math.hypot(x, y)
+  if (length <= JOYSTICK_DEADZONE) return { x: 0, y: 0 }
+  const travel = Math.min(1, (length - JOYSTICK_DEADZONE) / (1 - JOYSTICK_DEADZONE))
+  const speed = travel * (1 + 0.6 * (1 - travel))
+  return { x: x / length * speed, y: y / length * speed }
+}
+
+function sharpTurn(a: Control, b: Control) {
+  const from = Math.hypot(a.x, a.y), to = Math.hypot(b.x, b.y)
+  // Ignore jitter near neutral and preserve small steering adjustments.
+  return from >= 0.32 && to >= 0.32 && a.x * b.x + a.y * b.y <= 0.25 * from * to
+}
 
 type Clock = {
   now(): number
@@ -15,26 +37,40 @@ const systemClock: Clock = {
 }
 
 export function controlSender(send: (input: Control) => void, clock = systemClock) {
-  let sent = zero, latest = zero, sentAt = -Infinity
-  let timer: number | undefined
+  let sent = zero, latest = zero, sentAt = -Infinity, turnedAt = -Infinity
+  let timer: number | undefined, deadline: number | undefined
   function cancel() {
     if (timer !== undefined) clock.cancel(timer)
-    timer = undefined
+    timer = deadline = undefined
   }
-  function flush() {
+  function flush(early = false) {
     cancel()
     if (same(latest, sent)) return
     sent = latest
     sentAt = clock.now()
+    if (early) turnedAt = sentAt
     send(latest)
+  }
+  function queue() {
+    if (same(latest, sent)) return cancel()
+    const normalAt = sentAt + MOVE_MS
+    const turnAt = sharpTurn(sent, latest) ? Math.max(sentAt + TURN_MS, turnedAt + TURN_COOLDOWN_MS) : Infinity
+    const at = Math.min(normalAt, turnAt)
+    const delay = at - clock.now()
+    if (delay <= 0) return flush(turnAt < normalAt)
+    if (deadline === at) return
+    cancel()
+    deadline = at
+    timer = clock.schedule(() => {
+      timer = deadline = undefined
+      queue()
+    }, Math.ceil(delay))
   }
   return {
     update(input: Control, immediate = false) {
       latest = input
-      if (same(latest, sent)) return cancel()
-      const delay = sentAt + MOVE_MS - clock.now()
-      if (immediate || delay <= 0) flush()
-      else timer ??= clock.schedule(flush, delay)
+      if (immediate) flush()
+      else queue()
     },
     destroy: cancel,
   }

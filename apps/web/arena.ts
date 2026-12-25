@@ -3,7 +3,7 @@ import { palette } from '../../tusa/demo/draw.ts'
 import type { State } from '../../tusa/packages/games/src/index.ts'
 import type { Control, Room } from '../../packages/shared/index.ts'
 import { el } from './ui.ts'
-import { canvasScale, controlSender, framePainter } from './arena-performance.ts'
+import { canvasScale, controlSender, framePainter, joystickVector } from './arena-performance.ts'
 
 type Playing = Extract<Room, { phase: 'playing' }>
 export function createArena(initial: Playing, self: string, send: (command: Control) => void) {
@@ -45,10 +45,12 @@ export function createArena(initial: Playing, self: string, send: (command: Cont
   function point(event: PointerEvent, immediate: boolean) {
     if (event.pointerId !== finger) return
     const rect = pad.getBoundingClientRect()
-    const dx = (event.clientX - rect.left - rect.width / 2) / (rect.width * .32)
-    const dy = (event.clientY - rect.top - rect.height / 2) / (rect.height * .32)
-    if (Math.hypot(dx, dy) < .15) direction(0, 0, immediate)
-    else direction(dx, dy, immediate)
+    const { x, y } = joystickVector(
+      event.clientX - rect.left - rect.width / 2,
+      event.clientY - rect.top - rect.height / 2,
+      rect.width, rect.height,
+    )
+    direction(x, y, immediate)
   }
   function hold(value: boolean) {
     held = value
