@@ -372,66 +372,114 @@ dialog p, .panel p { font-weight: 550 }
   .round-intro .rule-lines { padding: 8px 10px; gap: 6px }
 }
 
-/* One thumb, one cue, one action. No field or swipe targets in tap mode. */
-.play:has(.arena-one-button) { width: min(100%, 520px) }
+/* The game fills the field. The only touch target inside the arena is the action. */
+.play:has(.arena-one-button) {
+  width: min(100%, 630px);
+  --pad: clamp(10px, 3vw, 18px);
+}
 .arena.arena-one-button {
   display: grid;
-  grid-template: auto minmax(110px, 1fr) auto / minmax(0, 1fr);
-  gap: clamp(8px, 2dvh, 18px);
-  align-content: stretch;
-  justify-content: stretch;
+  grid-template: "scores" auto "field" minmax(80px, 1fr) "cue" auto "action" auto / minmax(0, 1fr);
+  gap: clamp(7px, 1.65dvh, 14px);
+}
+.arena-one-button:not(.has-visual) {
+  grid-template: "scores" auto "cue" minmax(90px, 1fr) "action" auto / minmax(0, 1fr);
 }
 .tap-scores {
+  grid-area: scores;
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px 12px;
+  grid-template-columns: repeat(var(--seats, 4), minmax(0, 1fr));
+  gap: clamp(3px, 1.25vw, 8px);
 }
 .tap-scores li {
-  border-block-end: 1px solid var(--line);
-  padding: 3px 4px 5px;
+  border: 1px solid var(--line);
+  padding: 4px;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 6px;
-  align-items: baseline;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 4px;
+  align-items: center;
+  background: var(--paper);
+  border-radius: 9px;
   color: var(--quiet);
-  font-size: 13px;
+  font-size: clamp(11px, 3.2vw, 14px);
+  font-weight: 650;
 }
 .tap-scores li.mine { color: var(--text); border-color: var(--violet) }
+.tap-seat {
+  display: grid;
+  place-items: center;
+  width: 1.35em;
+  height: 1.4em;
+  color: var(--ink);
+  background: var(--seat);
+  border-radius: 4px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
 .tap-scores bdi, .tap-scores small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .tap-scores strong { color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums }
-.tap-scores small { grid-column: 1 / -1; color: var(--quiet); font-size: 11px }
+.tap-scores small { grid-column: 1 / -1; color: var(--quiet); font-size: 10px }
+.tap-field {
+  grid-area: field;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.tap-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+}
+@supports (width: 1cqh) {
+  .tap-field { container-type: size }
+  .tap-canvas {
+    width: min(100cqw, 160cqh);
+    height: auto;
+    max-height: 100%;
+    aspect-ratio: 8 / 5;
+    border-radius: clamp(10px, 4vw, 18px);
+    outline: 2px solid var(--edge);
+    outline-offset: -2px;
+    box-shadow: 0 3px 0 var(--edge);
+  }
+}
 .tap-stage {
-  --signal: var(--quiet);
+  grid-area: cue;
+  --signal: var(--text);
+  display: grid;
+  position: relative;
+  gap: 3px;
+  min-width: 0;
   align-content: center;
   justify-items: center;
-  display: grid;
-  min-width: 0;
-  gap: clamp(4px, 1dvh, 12px);
   text-align: center;
-  padding: 12px clamp(7px, 3.8vw, 22px);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--paper);
 }
 .tap-stage[data-tone="go"], .tap-stage[data-tone="good"] {
   --signal: light-dark(#23603d, #b3f58c);
 }
 .tap-stage[data-tone="wait"] { --signal: light-dark(#6d501c, #ffd977) }
 .tap-stage[data-tone="bad"] { --signal: var(--danger) }
-.tap-mode { font-weight: 750; color: var(--signal); font-size: 13px }
 .tap-cue {
-  font-size: clamp(22px, 7vw, 38px);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -.035em;
+  color: var(--signal);
+  font-size: clamp(17px, 5.8vw, 28px);
+  font-weight: 850;
+  line-height: 1.1;
+  letter-spacing: -.025em;
 }
 .tap-detail {
-  font-size: clamp(12px, 3.4vw, 15px);
+  font-size: clamp(12px, 3.6vw, 15px);
   color: var(--quiet);
-  line-height: 1.25;
+  line-height: 1.22;
 }
+.tap-status { color: var(--text); font-size: clamp(12px, 3.7vw, 16px); line-height: 1.15; overflow-wrap: anywhere }
 .tap-meter {
   --pos: 0%;
   display: block;
@@ -442,6 +490,15 @@ dialog p, .panel p { font-weight: 550 }
   position: relative;
   background: var(--base);
   margin-block: 4px 0;
+}
+.has-visual .tap-meter {
+  /* Visual meter is part of the drawing; keep its values available to assistive tech. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .tap-fill, .tap-target, .tap-needle { position: absolute; inset-block: 0; pointer-events: none }
 .tap-fill { left: 0; width: var(--pos); background: light-dark(#d5c9f9, #61528a); border-radius: 3px }
@@ -459,12 +516,13 @@ dialog p, .panel p { font-weight: 550 }
   background: var(--text);
 }
 button.tap-action {
-  min-height: clamp(58px, 12dvh, 88px);
+  grid-area: action;
+  min-height: clamp(56px, 10dvh, 84px);
   width: 100%;
   border-radius: 16px;
   border-width: 2px;
   --depth: 3px;
-  font-size: clamp(18px, 5.5vw, 28px);
+  font-size: clamp(18px, 5.5vw, 26px);
   touch-action: none;
   -webkit-touch-callout: none;
 }
@@ -473,22 +531,18 @@ button.tap-action.held {
   box-shadow: none;
   background: var(--mint);
 }
-:root[data-viewport="compact"] .arena.arena-one-button {
-  grid-template-rows: auto minmax(96px, 1fr) auto;
-  gap: 7px;
-}
-:root[data-viewport="compact"] .tap-stage { padding-block: 8px; gap: 4px }
+:root[data-viewport="compact"] .arena.arena-one-button { gap: 6px }
+:root[data-viewport="compact"] .tap-cue { font-size: clamp(16px, 5vw, 22px) }
+:root[data-viewport="compact"] .tap-detail { font-size: 12px }
 :root[data-viewport="compact"] button.tap-action { min-height: 52px }
 @media (orientation: landscape) and (max-height: 540px) and (min-width: 560px) {
-  :root .arena.arena-one-button { grid-template: auto minmax(80px, 1fr) / minmax(0, 1fr) minmax(125px, 31%) }
-  .arena-one-button .tap-scores { grid-column: 1 / -1 }
-  .arena-one-button button.tap-action { min-height: 56px; align-self: stretch }
-}
-
-.tap-status { color: var(--text); font-size: clamp(13px, 3.8vw, 16px); line-height: 1.15; overflow-wrap: anywhere }
-@media (orientation: landscape) and (max-height: 360px) and (min-width: 560px) {
-  :root[data-viewport="compact"] .arena.arena-one-button { grid-template-rows: auto minmax(0, 1fr) }
-  .arena-one-button .tap-scores { grid-template-columns: repeat(4, minmax(0, 1fr)) }
-  .arena-one-button .tap-cue { font-size: 23px }
-  .arena-one-button .tap-mode { display: none }
+  .play:has(.arena-one-button) { width: min(100%, 990px) }
+  .arena.arena-one-button {
+    grid-template: "field scores" auto "field cue" minmax(64px, 1fr) "field action" auto /
+      minmax(0, 1fr) minmax(200px, 36%);
+  }
+  .arena-one-button:not(.has-visual) {
+    grid-template: "scores" auto "cue" minmax(80px, 1fr) "action" auto / minmax(0, 1fr);
+  }
+  .arena-one-button button.tap-action { font-size: 19px }
 }

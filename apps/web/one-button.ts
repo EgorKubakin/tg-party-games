@@ -1,5 +1,8 @@
 import type { Control, Room } from '../../packages/shared/index.ts'
-import { framePainter } from './arena-performance.ts'
+import { palette } from '../../tusa/demo/draw.ts'
+import { canvasScale, framePainter } from './arena-performance.ts'
+import { drawVisualA } from './visual-games-a.ts'
+import { drawVisualB } from './visual-games-b.ts'
 import { oneButtonInput, oneButtonScene } from './one-button-model.ts'
 import { el } from './ui.ts'
 
@@ -8,7 +11,14 @@ type Playing = Extract<Room, { phase: 'playing' }>
 const set = (node: HTMLElement, value: string) => {
   if (node.textContent !== value) node.textContent = value
 }
-const cues = { neutral: 'Раунд', go: 'Твой ход', wait: 'Жди', good: 'Удачно', bad: 'Промах' }
+const attr = (node: HTMLElement, name: string, value: string) => {
+  if (node.getAttribute(name) !== value) node.setAttribute(name, value)
+}
+const unitStyle = (node: HTMLElement, name: string, value: number) => {
+  const size = value + '%'
+  if (node.style.getPropertyValue(name) !== size) node.style.setProperty(name, size)
+}
+const fieldWidth = 960, fieldHeight = 600
 
 function touchPulse() {
   // Native Telegram feedback is optional, and does not affect the action.
@@ -22,19 +32,29 @@ export function createOneButtonArena(initial: Playing, self: string, send: (comm
   const arena = initial.arena!
   const scores = el('ol', 'tap-scores')
   scores.setAttribute('aria-label', 'Очки в раунде')
-  const rows = arena.seats.map(id => {
+  scores.style.setProperty('--seats', String(arena.seats.length))
+  const rows = arena.seats.map((id, i) => {
     const name = el('bdi', '', id === self ? 'Вы' : initial.players.find(p => p.id === id)?.name ?? 'Игрок')
     const value = el('strong')
     const status = el('small')
     status.hidden = true
-    const row = el('li', '', name, value, status)
+    const seat = el('span', 'tap-seat', String(i + 1))
+    seat.style.setProperty('--seat', palette[arena.scene.teams === true ? i % 2 : i]!)
+    const row = el('li', '', seat, name, value, status)
     row.classList.toggle('mine', id === self)
     scores.append(row)
     return { value, status }
   })
   const mySeat = arena.seats.indexOf(self)
-  const mode = el('p', 'tap-mode')
-  mode.setAttribute('aria-hidden', 'true')
+  const canvas = el('canvas', 'tap-canvas')
+  canvas.width = fieldWidth / 2
+  canvas.height = fieldHeight / 2
+  canvas.setAttribute('aria-hidden', 'true')
+  const field = el('div', 'tap-field', canvas)
+  field.hidden = true
+  const context = canvas.getContext('2d', { alpha: false })
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const controls = initial.rules.split('\n')[0] ?? ''
   const cue = el('p', 'tap-cue')
   cue.setAttribute('role', 'status')
   cue.setAttribute('aria-atomic', 'true')
@@ -51,13 +71,19 @@ export function createOneButtonArena(initial: Playing, self: string, send: (comm
   meter.setAttribute('aria-valuemin', '0')
   meter.setAttribute('aria-valuemax', '100')
   meter.setAttribute('aria-label', 'Шкала')
-  const stage = el('div', 'tap-stage', mode, cue, ownStatus, detail, meter)
+  const stage = el('div', 'tap-stage', cue, ownStatus, detail, meter)
   const action = el('button', 'primary tap-action', arena.action)
   action.type = 'button'
   action.setAttribute('aria-keyshortcuts', 'Space Enter')
-  const node = el('div', 'arena arena-one-button', scores, stage, action)
+  const node = el('div', 'arena arena-one-button', scores, field, stage, action)
   node.dataset.game = initial.game
-  const input = oneButtonInput(send, held => action.classList.toggle('held', held))
+  let held = false
+  let scale = 0.5
+  const input = oneButtonInput(send, pressed => {
+    held = pressed
+    action.classList.toggle('held', held)
+    painter.invalidate()
+  })
   const handlers = new AbortController()
   const opts = { signal: handlers.signal }
   const blocked = () => node.inert || !!node.closest('[inert]') || !!document.querySelector('dialog[open]')
@@ -96,33 +122,38 @@ export function createOneButtonArena(initial: Playing, self: string, send: (comm
   window.addEventListener('keydown', key, opts)
   window.addEventListener('keyup', key, opts)
   window.addEventListener('blur', release, opts)
-  document.addEventListener('visibilitychange', release, opts)
+  document.addEventListener('visibilitychange', () => {
+    release()
+    if (!document.hidden) painter.invalidate()
+  }, opts)
+  window.addEventListener('pageshow', () => painter.invalidate(), opts)
+  motion.addEventListener?.('change', () => painter.invalidate(), opts)
 
   function paint(frame: typeof arena) {
     const scene = oneButtonScene(frame.scene)
     if (!scene) return
-    stage.dataset.tone = scene.tone
-    set(mode, cues[scene.tone])
+    if (stage.dataset.tone !== scene.tone) stage.dataset.tone = scene.tone
     set(cue, scene.cue)
     const currentStatus = scene.players?.[mySeat]?.status ?? ''
-    ownStatus.hidden = !currentStatus || currentStatus === scene.cue || currentStatus === scene.detail
+    const instruction = scene.detail ?? controls
+    ownStatus.hidden = !currentStatus || currentStatus === scene.cue || currentStatus === instruction
     set(ownStatus, currentStatus)
-    detail.hidden = !scene.detail
-    set(detail, scene.detail ?? '')
+    detail.hidden = !instruction
+    set(detail, instruction)
     const position = scene.players?.[mySeat]?.progress ?? scene.progress
     const zone = scene.target
     meter.hidden = position === undefined
     target.hidden = !zone
     if (position !== undefined) {
       const current = Math.round(position * 1000) / 10
-      meter.style.setProperty('--pos', current + '%')
-      meter.setAttribute('aria-valuenow', String(Math.round(current)))
+      unitStyle(meter, '--pos', current)
+      attr(meter, 'aria-valuenow', String(Math.round(current)))
       if (zone) {
-        meter.style.setProperty('--from', zone[0] * 100 + '%')
-        meter.style.setProperty('--size', (zone[1] - zone[0]) * 100 + '%')
-        meter.setAttribute('aria-label', 'Шкала, цель от ' + Math.round(100 * zone[0]) + ' до ' + Math.round(100 * zone[1]) + '%')
+        unitStyle(meter, '--from', zone[0] * 100)
+        unitStyle(meter, '--size', (zone[1] - zone[0]) * 100)
+        attr(meter, 'aria-label', 'Шкала, цель от ' + Math.round(100 * zone[0]) + ' до ' + Math.round(100 * zone[1]) + '%')
       } else {
-        meter.setAttribute('aria-label', 'Шкала')
+        attr(meter, 'aria-label', 'Шкала')
       }
     }
     rows.forEach(({ value, status }, i) => {
@@ -132,14 +163,44 @@ export function createOneButtonArena(initial: Playing, self: string, send: (comm
       status.hidden = !label
       set(status, label)
     })
+    if (!context || document.hidden) return
+    const width = Math.round(fieldWidth * scale)
+    const height = Math.round(fieldHeight * scale)
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width
+      canvas.height = height
+    }
+    context.save()
+    try {
+      context.setTransform(width / fieldWidth, 0, 0, height / fieldHeight, 0, 0)
+      context.clearRect(0, 0, fieldWidth, fieldHeight)
+      // A press can animate the right sprite locally, but never changes the
+      // authoritative progress, cue, timer or score.
+      const drew = drawVisualA(context, initial.game, scene, mySeat, frame.ms, held, motion.matches) ||
+        drawVisualB(context, initial.game, scene, mySeat, frame.ms, held, motion.matches)
+      field.hidden = !drew
+      node.classList.toggle('has-visual', drew)
+    } finally { context.restore() }
   }
   const painter = framePainter<typeof arena>(paint)
+  const resize = new ResizeObserver(entries => {
+    const rect = entries[0]?.contentRect
+    if (!rect || !rect.width || !rect.height) return
+    const next = canvasScale(rect.width, rect.height, window.devicePixelRatio || 1)
+    if (Math.abs(next - scale) < 0.02) return
+    scale = next
+    painter.invalidate()
+  })
+  resize.observe(canvas)
+  // Keep the text legible at first mount, then coalesce snapshots and presses
+  // on demand. No idle animation loop and no game-state extrapolation.
   paint(arena)
+  painter.update(arena)
   return {
     node, update(room: Playing) {
       if (room.arena) painter.update(room.arena)
       if (room.arena?.action && action.textContent !== room.arena.action) set(action, room.arena.action)
     }, release,
-    destroy() { release(); painter.destroy(); handlers.abort() },
+    destroy() { release(); resize.disconnect(); painter.destroy(); handlers.abort() },
   }
 }

@@ -1,5 +1,7 @@
 import { fixtures } from '../../packages/shared/fixtures.ts'
-import type { ClientMessage, Room } from '../../packages/shared/index.ts'
+import { GAME_IDS, type ClientMessage, type Room } from '../../packages/shared/index.ts'
+import { partyRules } from '../../packages/shared/party-rules.ts'
+import { oneButtonCatalog, startOneButton } from '../../packages/games/one-button.ts'
 import type { View } from './connection.ts'
 
 export function localLogin(name: string | null): Extract<ClientMessage, { type: 'dev' }> {
@@ -27,21 +29,24 @@ export function preview(key: string) {
       })),
     } }
   }
-  if (key === 'one-button') {
+  const visual = /^one-button(?:-([a-z]+)(?:-(\d{1,5}))?)?$/.exec(key)
+  if (visual) {
     const play = fixtures.playing.room
     if (play?.phase !== 'playing') throw new Error('Нет снимка игрового поля')
+    const id = GAME_IDS.find(valid => valid === visual[1]) ?? 'reaction'
+    const [title, controls, result] = partyRules[id]
+    const { action, seconds } = oneButtonCatalog[id]
     const players = play.players
+    const game = startOneButton(id, 17, players.length)
+    game.advance(Math.min(seconds * 1000 - 20, Number(visual[2] ?? 1000)))
+    const { ms, scores, scene } = game.view()
     room = {
       ...play,
-      title: 'Поймай момент',
-      arena: {
-        seats: players.map(p => p.id), action: 'Поймать', directions: false, ms: 40,
-        scores: players.map((_, i) => i + 1),
-        scene: { oneButton: { cue: 'Лови!', tone: 'go', detail: 'Нажми, когда метка в полоске',
-          progress: 0.6, target: [0.55, 0.75],
-          players: players.map((_, i) => ({ status: i % 2 === 0 ? 'Есть попадание' : '' })),
-        } },
-      },
+      game: id,
+      title,
+      rules: controls + '\n' + result,
+      endsAt: (play.startsAt ?? source.now) + seconds * 1000,
+      arena: { seats: players.map(p => p.id), action, directions: false, ms, scores, scene },
     }
   }
   if (key === 'winners') room = { ...fixtures.finished.room!, players: fixtures.tie.room!.players }
