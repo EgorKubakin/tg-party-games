@@ -84,7 +84,7 @@ test('raw launch data, readiness, live insets, theme and native navigation', t =
   }
   browser(t, {
     Telegram: { WebApp: app }, innerHeight: 700, addEventListener() {},
-    document: { documentElement: { dataset, style: { setProperty: styles.set.bind(styles) } } },
+    document: { addEventListener() {}, documentElement: { dataset, style: { setProperty: styles.set.bind(styles) } } },
   })
   assert.equal(getInitData(), app.initData)
   preparePlatform(() => calls.push('old'))
@@ -127,7 +127,7 @@ test('compact layout follows the live Telegram height and insets, not just the b
   }
   browser(t, {
     Telegram: { WebApp: app }, innerHeight: 844, visualViewport: visual, addEventListener() {},
-    document: { documentElement: { dataset, style: { setProperty: styles.set.bind(styles) } } },
+    document: { addEventListener() {}, documentElement: { dataset, style: { setProperty: styles.set.bind(styles) } } },
   })
   preparePlatform(() => {})
   assert.equal(dataset.viewport, 'regular')
@@ -191,4 +191,69 @@ test('old, partial and externally disabled Telegram bridges are left untouched',
   host.Telegram.WebApp = { ...old, isVersionAtLeast: () => true, isVerticalSwipesEnabled: false }
   setArenaGestureLock(true)
   setArenaGestureLock(false)
+})
+
+test('round lock is renewed after native activation and visibility changes without affecting the lobby', t => {
+  const calls: string[] = []
+  const events = new Map<string, () => void>()
+  const documentEvents = new Map<string, () => void>()
+  const windowEvents = new Map<string, () => void>()
+  const document = {
+    hidden: false,
+    addEventListener: (name: string, handler: () => void) => documentEvents.set(name, handler),
+    documentElement: { dataset: {}, style: { setProperty() {} } },
+  }
+  const app = {
+    initData: 'fixture',
+    isVersionAtLeast: () => true,
+    onEvent: (name: string, handler: () => void) => events.set(name, handler),
+    isVerticalSwipesEnabled: true,
+    disableVerticalSwipes() { this.isVerticalSwipesEnabled = false; calls.push('lock') },
+    enableVerticalSwipes() { this.isVerticalSwipesEnabled = true; calls.push('unlock') },
+  }
+  browser(t, {
+    innerHeight: 720, document, Telegram: { WebApp: app },
+    addEventListener: (name: string, handler: () => void) => windowEvents.set(name, handler),
+  })
+  preparePlatform(() => {})
+  setArenaGestureLock(true)
+  events.get('activated')!() // SDK still reports false, but the host may have resumed native swipes.
+  document.hidden = true
+  documentEvents.get('visibilitychange')!()
+  document.hidden = false
+  documentEvents.get('visibilitychange')!()
+  windowEvents.get('pageshow')!()
+  app.isVerticalSwipesEnabled = true
+  setArenaGestureLock(true)
+  setArenaGestureLock(true) // Ordinary snapshots should not spam the bridge.
+  setArenaGestureLock(false)
+  events.get('activated')!()
+  documentEvents.get('visibilitychange')!()
+  assert.deepEqual(calls, ['lock', 'lock', 'lock', 'lock', 'lock', 'unlock'])
+})
+
+test('temporary Telegram bridge failures do not break rendering and the lock can be retried', t => {
+  let available = false
+  let locks = 0
+  let unlocks = 0
+  const app = {
+    initData: 'fixture',
+    isVersionAtLeast: () => true,
+    isVerticalSwipesEnabled: true,
+    disableVerticalSwipes() {
+      if (!available) throw new Error('Native bridge not ready')
+      this.isVerticalSwipesEnabled = false
+      locks++
+    },
+    enableVerticalSwipes() { this.isVerticalSwipesEnabled = true; unlocks++ },
+  }
+  browser(t, { Telegram: { WebApp: app } })
+  assert.doesNotThrow(() => setArenaGestureLock(true))
+  assert.equal(locks, 0)
+  available = true
+  setArenaGestureLock(true)
+  setArenaGestureLock(true)
+  setArenaGestureLock(false)
+  assert.equal(locks, 1)
+  assert.equal(unlocks, 1)
 })

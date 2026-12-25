@@ -218,6 +218,10 @@ function render(next: View) {
   pending = false
   state = next
   const online = status === 'online'
+  // Protect before the first touch, not after mounting the arena. A brief
+  // reconnect/foreground sync does not end the round or turn gestures back on.
+  const upcomingArena = room?.phase === 'intro' || (room?.phase === 'playing' && !!room.arena)
+  setArenaGestureLock(upcomingArena && status !== 'denied' && status !== 'replaced')
   if (!online || room?.phase !== old?.phase || room?.code !== old?.code) {
     sheet.close()
     notice.hidden = true
@@ -245,7 +249,6 @@ function render(next: View) {
     }
     tick()
   }
-  setArenaGestureLock(online && room?.phase === 'playing' && !!room.arena)
   showBack(online && (sheet.open || !!room || hasInvite()), online && !!room)
   if (online && error) {
     if (room) notify(errorMessage(error))

@@ -70,6 +70,8 @@ export function preparePlatform(onBack: Listener): void {
   updateViewport()
   window.addEventListener('resize', updateViewport)
   window.visualViewport?.addEventListener('resize', updateViewport)
+  window.document.addEventListener('visibilitychange', refreshVisibleGestureLock)
+  window.addEventListener('pageshow', refreshVisibleGestureLock)
   const app = bridge()
   if (!app || app === registered) return
   registered = app
@@ -78,6 +80,7 @@ export function preparePlatform(onBack: Listener): void {
   if (app.isVersionAtLeast?.('8.0')) {
     app.onEvent('safeAreaChanged', updateViewport)
     app.onEvent('contentSafeAreaChanged', updateViewport)
+    app.onEvent('activated', reapplyArenaGestureLock)
   }
   if (app.isVersionAtLeast?.('6.1')) app.BackButton?.onClick(() => handleBack())
 }
@@ -96,20 +99,43 @@ export function showBack(visible: boolean, inMatch: boolean): void {
   }
 }
 
-// CSS touch-action controls the web page, not Telegram's native sheet gesture.
+// CSS touch-action controls the page, not Telegram's native sheet gesture.
 const swipeLocks = new WeakSet<WebApp>()
+let arenaGestureLockRequested = false
 
-export function setArenaGestureLock(active: boolean): void {
+function syncArenaGestureLock(reapply = false): void {
   const app = bridge()
   if (!app?.isVersionAtLeast?.('7.7') || !app.disableVerticalSwipes || !app.enableVerticalSwipes) return
-  if (active) {
-    if (swipeLocks.has(app) || app.isVerticalSwipesEnabled === false) return
-    app.disableVerticalSwipes()
-    swipeLocks.add(app)
-  } else if (swipeLocks.has(app)) {
-    app.enableVerticalSwipes()
-    swipeLocks.delete(app)
+  const owned = swipeLocks.has(app)
+  try {
+    if (arenaGestureLockRequested) {
+      // Preserve a lock we did not set. Our own native host may need another
+      // request after foregrounding, even when the SDK still reports false.
+      if (!owned && app.isVerticalSwipesEnabled === false) return
+      if (owned && !reapply && app.isVerticalSwipesEnabled !== true) return
+      app.disableVerticalSwipes()
+      swipeLocks.add(app)
+    } else if (owned) {
+      app.enableVerticalSwipes()
+      swipeLocks.delete(app)
+    }
+  } catch {
+    // Bridge methods can be unavailable in unofficial or partial clients.
+    // Do not block the rest of the game; a later foreground event can retry.
   }
+}
+
+function reapplyArenaGestureLock(): void {
+  if (arenaGestureLockRequested) syncArenaGestureLock(true)
+}
+
+function refreshVisibleGestureLock(): void {
+  if (!window.document.hidden) reapplyArenaGestureLock()
+}
+
+export function setArenaGestureLock(active: boolean): void {
+  arenaGestureLockRequested = active
+  syncArenaGestureLock()
 }
 
 export function platformReady(): void {
