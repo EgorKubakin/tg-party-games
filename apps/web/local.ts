@@ -27,6 +27,23 @@ export function preview(key: string) {
       })),
     } }
   }
+  if (key === 'one-button') {
+    const play = fixtures.playing.room
+    if (play?.phase !== 'playing') throw new Error('Нет снимка игрового поля')
+    const players = play.players
+    room = {
+      ...play,
+      title: 'Поймай момент',
+      arena: {
+        seats: players.map(p => p.id), action: 'Поймать', directions: false, ms: 40,
+        scores: players.map((_, i) => i + 1),
+        scene: { oneButton: { cue: 'Лови!', tone: 'go', detail: 'Нажми, когда метка в полоске',
+          progress: 0.6, target: [0.55, 0.75],
+          players: players.map((_, i) => ({ status: i % 2 === 0 ? 'Есть попадание' : '' })),
+        } },
+      },
+    }
+  }
   if (key === 'winners') room = { ...fixtures.finished.room!, players: fixtures.tie.room!.players }
   if (key === 'names') room = { ...fixtures.lobby.room!, players: fixtures.lobby.room!.players.map(
     (p, i) => ({ ...p, name: '<Анна и друзья>'.repeat(4), ready: i === 0, online: i !== 2 })) }

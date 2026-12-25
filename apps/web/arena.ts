@@ -3,11 +3,14 @@ import { palette } from '../../tusa/demo/draw.ts'
 import type { State } from '../../tusa/packages/games/src/index.ts'
 import type { Control, Room } from '../../packages/shared/index.ts'
 import { el } from './ui.ts'
+import { createOneButtonArena } from './one-button.ts'
+import { oneButtonScene } from './one-button-model.ts'
 import { canvasScale, controlSender, framePainter, joystickVector } from './arena-performance.ts'
 
 type Playing = Extract<Room, { phase: 'playing' }>
 export function createArena(initial: Playing, self: string, send: (command: Control) => void) {
   const arena = initial.arena!
+  if (oneButtonScene(arena.scene)) return createOneButtonArena(initial, self, send)
   const canvas = el('canvas', 'field')
   canvas.setAttribute('aria-label', initial.title)
   const scores = el('div', 'score-strip')
