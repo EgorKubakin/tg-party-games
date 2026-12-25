@@ -4,12 +4,14 @@ export const ink = '#201d38',
 export const dark = ['#1963cd', '#dd334e', '#e5851d', '#158d79']
 export let c: CanvasRenderingContext2D
 export function use(el: HTMLCanvasElement, w: number, h: number, ratio = 2) {
-  if (el.width !== w * ratio || el.height !== h * ratio) {
-    el.width = w * ratio
-    el.height = h * ratio
+  const width = Math.max(1, Math.round(w * ratio)),
+    height = Math.max(1, Math.round(h * ratio))
+  if (el.width !== width || el.height !== height) {
+    el.width = width
+    el.height = height
   }
   c = el.getContext('2d')!
-  c.setTransform(ratio, 0, 0, ratio, 0, 0)
+  c.setTransform(width / w, 0, 0, height / h, 0, 0)
   c.lineCap = c.lineJoin = 'round'
   c.clearRect(0, 0, w, h)
 }

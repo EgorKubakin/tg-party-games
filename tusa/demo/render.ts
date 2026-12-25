@@ -431,8 +431,8 @@ const renderers = {
 } satisfies {
   [K in Id]: (scene: State<K>, ms: number) => void
 }
-export function render<I extends Id>(canvas: HTMLCanvasElement, f: Frame<I>) {
-  use(canvas, 960, 600, 1.5)
+export function render<I extends Id>(canvas: HTMLCanvasElement, f: Frame<I>, scale = 1.5) {
+  use(canvas, 960, 600, scale)
   const draw = renderers[f.id] as (scene: State<I>, ms: number) => void
   draw(f.scene, f.ms)
 }

@@ -3,6 +3,7 @@ import { palette } from '../../tusa/demo/draw.ts'
 import type { State } from '../../tusa/packages/games/src/index.ts'
 import type { Control, Room } from '../../packages/shared/index.ts'
 import { el } from './ui.ts'
+import { canvasScale, controlSender, framePainter } from './arena-performance.ts'
 
 type Playing = Extract<Room, { phase: 'playing' }>
 export function createArena(initial: Playing, self: string, send: (command: Control) => void) {
@@ -32,25 +33,14 @@ export function createArena(initial: Playing, self: string, send: (command: Cont
   const opts = { signal: handlers.signal }
   let x = 0, y = 0, held = false
   let finger: number | undefined, buttonFinger: number | undefined
-  let last = ''
-  let moveTimer: ReturnType<typeof setTimeout> | undefined
   const keys = new Set<string>()
-
-  function flush() {
-    clearTimeout(moveTimer)
-    moveTimer = undefined
-    const key = [x, y, held].join(',')
-    if (key === last) return
-    last = key
-    send({ x, y, held })
-  }
+  const control = controlSender(send)
   function direction(dx: number, dy: number, immediate: boolean) {
     const length = Math.max(1, Math.hypot(dx, dy))
     x = Math.round(dx / length * 100) / 100
     y = Math.round(dy / length * 100) / 100
     thumb.style.transform = `translate(${x * 65}%, ${y * 65}%)`
-    if (immediate) flush()
-    else moveTimer ??= setTimeout(flush, 55)
+    control.update({ x, y, held }, immediate)
   }
   function point(event: PointerEvent, immediate: boolean) {
     if (event.pointerId !== finger) return
@@ -63,7 +53,7 @@ export function createArena(initial: Playing, self: string, send: (command: Cont
   function hold(value: boolean) {
     held = value
     action.classList.toggle('held', held)
-    flush()
+    control.update({ x, y, held }, true)
   }
   pad.onpointerdown = event => {
     if (finger !== undefined) return
@@ -118,14 +108,26 @@ export function createArena(initial: Playing, self: string, send: (command: Cont
   window.addEventListener('keyup', keyboard, opts)
   window.addEventListener('blur', release, opts)
   document.addEventListener('visibilitychange', release, opts)
-  function update(room: Playing) {
-    const frame = room.arena!
-    render(canvas, { id: room.game, ms: frame.ms, done: false, scores: frame.scores,
-      scene: frame.scene as State<typeof room.game> })
+  let scale = 1.5
+  const painter = framePainter<typeof arena>(frame => {
+    render(canvas, { id: initial.game, ms: frame.ms, done: false, scores: frame.scores,
+      scene: frame.scene as State<typeof initial.game> }, scale)
     frame.scores.forEach((value, i) => {
       const field = numbers[i]!
       if (field.textContent !== String(value)) field.textContent = String(value)
     })
+  })
+  const resize = new ResizeObserver(entries => {
+    const rect = entries[0]?.contentRect
+    if (!rect || !rect.width || !rect.height) return
+    const next = canvasScale(rect.width, rect.height, window.devicePixelRatio || 1)
+    if (Math.abs(next - scale) < 0.02) return
+    scale = next
+    painter.invalidate()
+  })
+  resize.observe(canvas)
+  return {
+    node, update(room: Playing) { painter.update(room.arena!) }, release,
+    destroy() { resize.disconnect(); painter.destroy(); control.destroy(); handlers.abort() },
   }
-  return { node, update, release, destroy() { clearTimeout(moveTimer); handlers.abort() } }
 }
