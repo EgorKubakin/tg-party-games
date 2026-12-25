@@ -4,7 +4,7 @@ import { createPartyServer } from './server.ts'
 import { settings } from './settings.ts'
 
 const config = settings(process.env)
-const server = createPartyServer(config, games)
+const server = createPartyServer({ ...config, assets: config.development ? undefined : 'apps/web/dist' }, games)
 server.http.listen(config.port, config.host, () => {
   console.log(`Listening on ${config.host}:${config.port}/ws`)
   if (config.development) console.log('Local development. Rounds per match:', Math.min(ROUNDS, games.length))

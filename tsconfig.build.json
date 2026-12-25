@@ -5,6 +5,17 @@
     "outDir": "dist",
     "noEmitOnError": true
   },
-  "include": ["packages", "apps/server"],
-  "exclude": ["**/*.test.ts", "packages/shared/fixtures.ts"]
+  "include": [
+    "packages",
+    "apps/server"
+  ],
+  "exclude": [
+    "**/*.test.ts",
+    "packages/shared/fixtures.ts"
+  ],
+  "references": [
+    {
+      "path": "./tusa"
+    }
+  ]
 }

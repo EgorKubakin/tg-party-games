@@ -90,3 +90,11 @@ test('tie skips second place and awards both leaders three points', () => {
     assert.equal(row.earned, POINTS_BY_PLACE[row.place - 1])
   }
 })
+
+test('arena input accepts only bounded directions and server-assigned seats', () => {
+  const cmd = { type: 'control', roundId: 'r1', seq: 1, x: -1, y: 1, held: false }
+  assert.deepEqual(clientMessage.parse(cmd), cmd)
+  for (const extra of [{ x: 1.01 }, { y: -2 }, { held: 'yes' }, { seat: 1 }, { seq: 0 }, { score: 3 }]) {
+    assert.equal(clientMessage.safeParse({ ...cmd, ...extra }).success, false)
+  }
+})

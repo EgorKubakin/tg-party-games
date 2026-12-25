@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import './style.css'
-import { ROUND_MS } from '../../packages/shared/index.ts'
+import { createArena } from './arena.ts'
 import { Connection, type View } from './connection.ts'
 import { copyText, getInitData, inviteLink, platformReady, preparePlatform, shareInvite, showBack } from './telegram.ts'
 import { button, el, tool } from './ui.ts'
@@ -16,6 +16,7 @@ const bot = import.meta.env.VITE_BOT_USERNAME ?? ''
 let connection: Connection | undefined
 let state: View
 let board: (ReturnType<typeof createBoard> & { roundId: string }) | undefined
+let arena: ReturnType<typeof createArena> & { roundId: string } | undefined
 let demoNow: number | undefined
 let ignoredInvite = false
 let pending = false
@@ -29,6 +30,7 @@ function notify(text: string) {
 }
 
 function displaySheet(title: string, ...items: HTMLElement[]) {
+  arena?.release()
   const heading = el('h2', '', title)
   heading.id = 'sheet-title'
   sheet.replaceChildren(el('header', 'bar', heading, tool('Закрыть', 'close', () => sheet.close())), ...items)
@@ -39,7 +41,7 @@ function displaySheet(title: string, ...items: HTMLElement[]) {
 function help() {
   displaySheet('Как играть',
     el('p', '', 'Создайте комнату и отправьте друзьям ссылку или код. Каждый играет со своего телефона.'),
-    el('p', '', 'Когда все нажмут «Готов», ведущий запускает матч. В каждом раунде есть 5 секунд на правила и 20 секунд на игру.'),
+    el('p', '', 'Когда все нажмут «Готов», ведущий запускает матч. Перед каждой игрой есть 5 секунд на правила. Двигайтесь джойстиком или стрелками, для действия нажмите кнопку или пробел.'),
     el('p', '', 'За места дают 3, 2, 1 и 0 баллов. Если у нескольких игроков лучший общий результат, они побеждают вместе.'),
     button('Понятно', () => sheet.close(), 'primary'))
 }
@@ -180,6 +182,10 @@ function mount() {
     case 'intro': return screens.intro(room, back)
     case 'playing': {
       const roundId = room.roundId
+      if (room.arena) {
+        arena = { ...createArena(room, selfId, control => connection?.control(roundId, control)), roundId }
+        return screens.playing(room, arena.node, back)
+      }
       board = { ...createBoard((task, button) => connection?.press(roundId, task, button)), roundId }
       return screens.playing(room, board.node, back)
     }
@@ -197,11 +203,12 @@ function tick() {
   if (!timer || seconds === null) return
   const text = seconds + (room.phase === 'intro' ? '' : ' с')
   if (timer.textContent !== text) timer.textContent = text
-  if (room.phase === 'playing' && board) {
-    const fraction = Math.max(0, Math.min(1, (room.endsAt - now) / ROUND_MS))
+  if (room.phase === 'playing' && (arena || board)) {
+    const fraction = Math.max(0, Math.min(1, (room.endsAt - now) / (room.endsAt - room.startsAt)))
     app.style.setProperty('--remaining', String(fraction))
     timer.classList.toggle('urgent', seconds <= 5)
-    board.node.inert = seconds === 0
+    const field = arena ?? board!
+    field.node.inert = seconds === 0
   }
 }
 
@@ -217,17 +224,25 @@ function render(next: View) {
   }
   app.inert = !online
   cover.hidden = online
-  if (!online) cover.replaceChildren(connectionPanel())
+  if (!online) {
+    arena?.release()
+    cover.replaceChildren(connectionPanel())
+  }
   if (online || (room && demoNow !== undefined)) {
     // While resuming, queued states can arrive before pong unlocks the UI.
     // Compare with the mounted board, not the last incoming state.
-    const sameBoard = room?.phase === 'playing' && board?.roundId === room.roundId
+    const sameBoard = room?.phase === 'playing' && (arena ?? board)?.roundId === room.roundId
     if (!sameBoard) {
+      arena?.destroy()
+      arena = undefined
       board = undefined
       app.dataset.phase = room?.phase ?? 'home'
       app.replaceChildren(mount())
     }
-    if (room?.phase === 'playing') board!.update(room.board)
+    if (room?.phase === 'playing') {
+      if (arena) arena.update(room)
+      else board!.update(room.board)
+    }
     tick()
   }
   showBack(online && (sheet.open || !!room || hasInvite()), online && !!room)

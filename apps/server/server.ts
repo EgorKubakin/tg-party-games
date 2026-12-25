@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { loadAssets } from './assets.ts'
 import { isLoopback } from './settings.ts'
 import { WebSocket, WebSocketServer } from 'ws'
 import { clientMessage, type Game } from '../../packages/shared/index.ts'
@@ -8,6 +9,7 @@ import { Party, type Peer } from './party.ts'
 export interface Settings {
   development: boolean
   origin: string
+  assets?: string
   token: string
 }
 
@@ -18,8 +20,10 @@ export function createPartyServer(settings: Settings, games: readonly Game[], no
     throw new Error('Invalid APP_ORIGIN')
   }
   const party = new Party(games, development)
+  const serve = settings.assets && loadAssets(settings.assets)
   const http = createServer((req, res) => {
     if (req.url === '/health' && req.method === 'GET') res.writeHead(200).end('ok')
+    else if (serve) serve(req, res)
     else res.writeHead(404).end()
   })
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 16_384, perMessageDeflate: false })
@@ -63,7 +67,7 @@ export function createPartyServer(settings: Settings, games: readonly Game[], no
       ws.on('message', (data, binary) => {
         if (ws.readyState !== WebSocket.OPEN) return
         const time = now()
-        budget = Math.min(40, budget + Math.max(0, time - last) * 0.02)
+        budget = Math.min(40, budget + Math.max(0, time - last) * 0.04)
         last = time
         if (--budget < 0) {
           peer.send({ type: 'error', code: 'RATE_LIMIT' })
@@ -102,7 +106,7 @@ export function createPartyServer(settings: Settings, games: readonly Game[], no
     })
   })
 
-  const tick = setInterval(() => party.tick(now()), 80)
+  const tick = setInterval(() => party.tick(now()), 40)
   const heartbeat = setInterval(() => {
     for (const ws of sockets.clients) {
       if (missed.has(ws)) ws.terminate()

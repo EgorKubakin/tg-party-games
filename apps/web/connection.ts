@@ -1,4 +1,4 @@
-import { serverMessage, type ClientMessage, type ErrorCode, type Room, type ServerMessage } from '../../packages/shared/index.ts'
+import { serverMessage, type Control, type ClientMessage, type ErrorCode, type Room, type ServerMessage } from '../../packages/shared/index.ts'
 
 export interface View {
   status: 'connecting' | 'online' | 'reconnecting' | 'offline' | 'replaced' | 'denied'
@@ -9,7 +9,7 @@ export interface View {
 }
 
 type Login = Extract<ClientMessage, { type: 'auth' | 'dev' }>
-type Command = Exclude<ClientMessage, { type: 'auth' | 'dev' | 'press' | 'ping' }>
+type Command = Exclude<ClientMessage, { type: 'auth' | 'dev' | 'press' | 'control' | 'ping' }>
 interface Options {
   url: string
   login: Login
@@ -210,6 +210,16 @@ export class Connection {
 
   send(message: Command): boolean {
     return this.view.status === 'online' && this.write(message)
+  }
+
+  control(roundId: string, input: Control): boolean {
+    const { room, status } = this.view
+    if (status !== 'online' || room?.phase !== 'playing' || !room.arena ||
+        room.roundId !== roundId || this.now() >= room.endsAt) return false
+    const seq = this.seq + 1
+    if (!this.write({ type: 'control', roundId, seq, ...input })) return false
+    this.seq = seq
+    return true
   }
 
   press(roundId: string, task: string, button: string): boolean {

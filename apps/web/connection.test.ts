@@ -183,3 +183,19 @@ test('invalid frames, unknown fields and state before welcome fail closed', t =>
     assert.equal(client.send({ type: 'create' }), false)
   }
 })
+
+test('arena uses the last server sequence and ignores input after disconnect', t => {
+  const { socket, client } = setup(t)
+  socket.frame(welcome)
+  const arena = {
+    seats: ['p1','p2','p3','p4'], action: 'Прыжок', directions: true, ms: 10,
+    scores: [0,0,0,0], scene: {},
+  }
+  socket.frame({ ...playing, room: { ...playing.room, arena, lastSeq: 13 } })
+  const input = { x: 0.5, y: -0.5, held: true }
+  assert.equal(client.control('wrong', input), false)
+  assert.equal(client.control(roundId, input), true)
+  assert.deepEqual(socket.sent.at(-1), { type: 'control', roundId, seq: 14, ...input })
+  socket.close()
+  assert.equal(client.control(roundId, input), false)
+})

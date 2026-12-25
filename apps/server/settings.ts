@@ -8,7 +8,7 @@ export function settings(env: NodeJS.ProcessEnv) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT')
   return {
     development, port,
-    host: development ? '127.0.0.1' : '0.0.0.0',
+    host: development || env.HOST === '127.0.0.1' ? '127.0.0.1' : '0.0.0.0',
     origin: development ? 'http://127.0.0.1:5173' : env.APP_ORIGIN ?? '',
     token: development ? '' : env.BOT_TOKEN ?? '',
   }

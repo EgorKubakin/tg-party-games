@@ -12,7 +12,7 @@ const players = ['Лис', 'Кит', 'Сова', 'Ёж'].map((name, i) => ({
 }))
 const base = { code: 'ABC234', hostId: 'p1', players }
 const round = {
-  ...base, round: 1, roundId: 'match-1-round-1', game: 'sum',
+  ...base, round: 1, roundId: 'match-1-round-1', game: 'reaction',
   title: 'На лету', rules: 'Найди сумму. Верно +2, ошибка −1.',
   startsAt, endsAt, lastSeq: 0, results: [],
 } as const satisfies Omit<Extract<Room, { phase: 'playing' }>, 'phase' | 'board'>
@@ -69,7 +69,7 @@ export const fixtures = {
   }),
   finished: state(now + ROUNDS * (INTRO_MS + ROUND_MS + RESULTS_MS), {
     ...resultsRoom, phase: 'finished', round: ROUNDS, roundId: 'match-1-round-5',
-    game: 'odd', title: 'Белая ворона', rules: 'Найди отличающийся знак.',
+    game: 'tower', title: 'Белая ворона', rules: 'Найди отличающийся знак.',
     players: players.map((p, i) => ({ ...p, total: [5, 7, 8, 10][i]! })),
     endsAt: null, lastSeq: 12,
   }),

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { Party, type Peer } from '../../apps/server/party.ts'
 import {
   INTRO_MS, RECONNECT_MS, RESULTS_MS, ROUND_MS, ROUNDS, serverMessage,
-  type ClientMessage, type Room, type ServerMessage,
+  type ClientMessage, type Game, type Room, type ServerMessage,
 } from '../../packages/shared/index.ts'
 import { catalog, epoch } from './support.ts'
 
@@ -37,7 +37,7 @@ class Player implements Peer {
   }
 }
 
-function setup(count: number, games = catalog, dev = true) {
+function setup(count: number, games: readonly Game[] = catalog, dev = true) {
   const party = new Party(games, dev)
   const host = new Player(party, 'p1', epoch)
   host.act({ type: 'create' })
@@ -217,27 +217,90 @@ test('old game inputs cannot cross a round boundary', () => {
   assert.equal(host.snapshot().board?.task, '1')
 })
 
-test('validate every installed game against the server and the shared wire format', () => {
-  // On the server-only branch the registry is empty and the lobby must not start.
-  const selected = games.length ? games.map(g => [g]) : [[]]
-  for (const list of selected) {
-    const { party, host, guest, start } = setup(2, list)
-    start()
-    if (!list.length) {
-      assert.equal(host.errors.at(-1), 'NOT_READY')
-      continue
+for (const game of games) {
+  test(game.id + ' shares an arena, validates controls and ends with identical standings', () => {
+    for (const n of [2, 3, 4]) {
+      const { party, host, guest, start, players } = setup(n, [game])
+      start()
+      party.tick(begin)
+      const snap = host.snapshot()
+      assert.ok(snap.phase === 'playing' && snap.arena)
+      assert.equal(snap.endsAt - snap.startsAt, game.duration)
+      assert.deepEqual(snap.arena.seats, players.map(p => p.id))
+      assert.equal(snap.arena.scores.length, n)
+      if (game.id === 'football') assert.equal(snap.arena.scene.teams, n === 4)
+      const action = { type: 'control', x: 1, y: 0, held: true, seq: 1, roundId: snap.roundId } as const
+      host.act(action, begin)
+      host.act(action, begin)
+      guest.act({ ...action, roundId: 'stale' }, begin)
+      assert.deepEqual(host.errors, ['INVALID'])
+      assert.deepEqual(guest.errors, ['INVALID'])
+      party.tick(begin + 200)
+      const moved = host.snapshot()
+      assert.ok(moved.phase === 'playing' && moved.arena)
+      assert.equal(moved.lastSeq, 1)
+      assert.equal(moved.arena.ms, 200)
+      assert.ok(!JSON.stringify(moved.arena).includes('"seed"'))
+      for (const p of players.slice(1)) {
+        const view = p.snapshot()
+        assert.ok(view.phase === 'playing')
+        assert.deepEqual(view.arena, moved.arena)
+        assert.equal(view.lastSeq, 0)
+      }
+      host.act({ ...action, seq: 2, x: 0, held: false }, begin + 201)
+      for (let t = 500; t <= game.duration && host.snapshot().phase === 'playing'; t += 500) party.tick(begin + t)
+      const result = host.snapshot()
+      assert.ok(result.phase === 'results')
+      assert.equal(result.results.length, n)
+      for (const p of players) assert.deepEqual(p.snapshot().results, result.results)
+      party.tick(result.endsAt)
+      assert.equal(host.snapshot().phase, 'finished')
     }
-    party.tick(begin)
-    const board = host.snapshot().board!
-    assert.deepEqual(board, guest.snapshot().board)
-    const choice = board.buttons.find(b => !b.disabled)
-    if (choice) host.act({
-      type: 'press', task: board.task, button: choice.id, seq: 1, roundId: host.snapshot().roundId!,
-    }, begin)
-    party.tick(end - 1)
-    party.tick(end)
-    assert.equal(host.snapshot().results.length, 2)
-    party.tick(epoch + duration)
-    assert.equal(host.snapshot().phase, 'finished')
+  })
+}
+
+test('reconnect to a real race releases gas and preserves seat and sequence', () => {
+  const { party, host, guest, start } = setup(2, games.filter(g => g.id === 'heat'))
+  start()
+  const action = { type: 'control', x: 0, y: 0, held: true, seq: 1, roundId: host.snapshot().roundId! } as const
+  host.act(action, begin)
+  party.tick(begin + 100)
+  function gas(player: Player) {
+    const snap = player.snapshot()
+    assert.ok(snap.phase === 'playing' && snap.arena)
+    return (snap.arena.scene.cars as { gas: boolean }[])[0]!.gas
   }
+  assert.equal(gas(guest), true)
+  host.disconnect(begin + 101)
+  party.tick(begin + 200)
+  assert.equal(gas(guest), false)
+  const back = new Player(party, host.id, begin + 10_000)
+  assert.equal(back.snapshot().lastSeq, 1)
+  back.act({ ...action, seq: 2 }, begin + 10_000)
+  party.tick(begin + 10_100)
+  assert.equal(gas(guest), true)
+})
+
+test('production catalog runs a five-round tournament with no repeats', () => {
+  assert.equal(games.length, 12)
+  const { party, host, start } = setup(4, games, false)
+  start()
+  let now = epoch
+  const ids = new Set<string>()
+  for (let i = 0; i < ROUNDS; i++) {
+    now += INTRO_MS
+    party.tick(now)
+    const snapshot = host.snapshot()
+    assert.ok(snapshot.phase === 'playing')
+    ids.add(snapshot.game)
+    while (host.snapshot().phase === 'playing' && now < snapshot.endsAt) party.tick(now += 500)
+    const results = host.snapshot()
+    assert.ok(results.phase === 'results')
+    now = results.endsAt
+    party.tick(now)
+  }
+  assert.equal(ids.size, ROUNDS)
+  assert.equal(host.snapshot().phase, 'finished')
+  host.act({ type: 'rematch' }, now)
+  assert.equal(host.snapshot().phase, 'lobby')
 })

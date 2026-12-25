@@ -1,10 +1,32 @@
 import { z } from 'zod'
 
-export const GAME_IDS = [
-  'sum', 'odd', 'order', 'memory', 'arrows', 'pairs',
-  'count', 'signal', 'mirror', 'majority', 'route', 'split',
-] as const
+import { ids } from '../../tusa/packages/games/src/model.ts'
+import type { start } from '../../tusa/packages/games/src/index.ts'
+
+export const GAME_IDS = ids
 export type GameId = typeof GAME_IDS[number]
+export type Simulation = ReturnType<typeof start>
+export interface ArenaGame {
+  id: GameId
+  title: string
+  rules: string
+  action: string
+  directions: boolean
+  duration: number
+  create(seed: number, players: number): Simulation
+}
+
+export const id = z.string().min(1).max(64)
+export const arena = z.strictObject({
+  seats: z.array(id).min(2).max(4),
+  action: z.string().min(1).max(64),
+  directions: z.boolean(),
+  ms: z.int().nonnegative(),
+  scores: z.array(z.int()).min(2).max(4),
+  scene: z.record(z.string(), z.unknown()),
+})
+export type Arena = z.infer<typeof arena>
+export type Control = { x: number; y: number; held: boolean }
 
 export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 4
@@ -15,7 +37,6 @@ export const RESULTS_MS = 5_000
 export const RECONNECT_MS = 30_000
 export const POINTS_BY_PLACE = [3, 2, 1, 0] as const
 
-export const id = z.string().min(1).max(64)
 export const press = z.strictObject({ task: id, button: id })
 export type Press = z.infer<typeof press>
 
@@ -45,7 +66,8 @@ export interface Engine {
   score(elapsedMs: number): number
 }
 
-export interface Game {
+export type Game = ArenaGame | ButtonGame
+export interface ButtonGame {
   id: GameId
   title: string
   rules: string

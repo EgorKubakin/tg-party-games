@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import {
   INTRO_MS, MAX_PLAYERS, MIN_PLAYERS, POINTS_BY_PLACE, RECONNECT_MS, RESULTS_MS,
-  ROUND_MS, ROUNDS, type ClientMessage, type Engine, type ErrorCode, type Game, type Room,
+  ROUND_MS, ROUNDS, type ClientMessage, type Engine, type Simulation, type Arena, type ErrorCode, type Game, type Room,
 } from '../../packages/shared/index.ts'
 import type { Identity } from './auth.ts'
 
@@ -34,6 +34,17 @@ export class MatchRoom {
   private number = 0
   private roundId = ''
   private nextAt = Infinity
+  private simulation?: Simulation
+  private seats: string[] = []
+  private started = 0
+  private frame?: Arena
+
+  private get game() { return this.order[this.number - 1]! }
+  private get duration() { return 'create' in this.game ? this.game.duration : ROUND_MS }
+
+  release(p: Member, now: number) {
+    this.simulation?.release(this.seats.indexOf(p.id), now - this.started)
+  }
   private results: Room['results'] = []
 
   constructor(code: string, owner: Identity) {
@@ -64,6 +75,7 @@ export class MatchRoom {
   }
 
   disconnect(p: Member, now: number) {
+    this.release(p, now)
     p.online = false
     p.expires = now + RECONNECT_MS
     if (this.phase === 'lobby') p.ready = false
@@ -99,6 +111,14 @@ export class MatchRoom {
         this.order = choose(games)
         this.intro(now)
         return
+      case 'control': {
+        if (this.phase !== 'playing' || msg.roundId !== this.roundId || !this.simulation ||
+            msg.seq <= p.seq || now < this.started || now >= this.nextAt) return 'INVALID'
+        const { x, y, held } = msg
+        if (!this.simulation.input(this.seats.indexOf(id), msg.seq, { x, y, held }, now - this.started)) return 'INVALID'
+        p.seq = msg.seq
+        return
+      }
       case 'press': {
         if (this.phase !== 'playing' || msg.roundId !== this.roundId || !p.engine ||
             msg.seq <= p.seq || now >= this.nextAt) return 'INVALID'
@@ -140,17 +160,31 @@ export class MatchRoom {
 
   private play() {
     const seed = randomInt(2 ** 32)
-    for (const m of this.members) {
-      if (!m.left) m.engine = this.order[this.number - 1]!.start(seed)
+    this.started = this.nextAt
+    const participants = this.members.filter(m => !m.left)
+    const game = this.game
+    if ('create' in game) {
+      this.seats = participants.map(p => p.id)
+      this.simulation = game.create(seed, participants.length)
+    } else {
+      for (const m of participants) m.engine = game.start(seed)
     }
     this.phase = 'playing'
-    this.nextAt += ROUND_MS
+    this.nextAt += this.duration
+  }
+
+  private clearArena() {
+    this.simulation = undefined
+    this.frame = undefined
+    this.seats = []
   }
 
   private award() {
+    const values = this.simulation?.view().scores
     const scores = this.members.filter(m => !m.left).map(m => ({
-      player: m, score: m.engine!.score(ROUND_MS),
+      player: m, score: values ? values[this.seats.indexOf(m.id)]! : m.engine!.score(ROUND_MS),
     }))
+    this.clearArena()
     this.results = scores.map(({ player, score }) => {
       const place = 1 + scores.filter(other => other.score > score).length
       const earned = POINTS_BY_PLACE[place - 1]!
@@ -163,6 +197,7 @@ export class MatchRoom {
   }
 
   private finish() {
+    this.clearArena()
     this.phase = 'finished'
     this.nextAt = Infinity
     for (const m of this.members) m.engine = undefined
@@ -171,9 +206,18 @@ export class MatchRoom {
   // Process deadlines in time order even if the event loop was delayed.
   advance(now: number) {
     while (true) {
-      const expired = this.members.filter(m => m.expires <= Math.min(now, this.nextAt))
-      if (expired.length) {
-        for (const p of expired) this.leave(p)
+      const expiry = Math.min(...this.members.map(m => m.expires))
+      const until = Math.min(now, expiry, this.nextAt)
+      if (this.simulation) {
+        this.simulation.advance(until - this.started)
+        if (this.frame?.ms !== this.simulation.ms) this.frame = undefined
+        if (this.simulation.done) this.nextAt = this.started + this.simulation.ms
+      }
+      if (expiry <= Math.min(now, this.nextAt)) {
+        for (const p of this.members.filter(m => m.expires === expiry)) {
+          this.release(p, expiry)
+          this.leave(p)
+        }
       } else if (now < this.nextAt) return
       else if (this.phase === 'intro') this.play()
       else if (this.phase === 'playing') this.award()
@@ -198,11 +242,22 @@ export class MatchRoom {
       round: this.number, roundId: this.roundId,
     }
     if (this.phase === 'intro') return {
-      ...active, phase: 'intro', startsAt: this.nextAt, endsAt: this.nextAt + ROUND_MS,
+      ...active, phase: 'intro', startsAt: this.nextAt, endsAt: this.nextAt + this.duration,
       board: null, lastSeq: 0, results: [],
     }
     if (this.phase === 'playing') {
-      const startsAt = this.nextAt - ROUND_MS
+      const startsAt = this.started
+      if (this.simulation && 'create' in game) {
+        if (!this.frame) {
+          const { ms, scores, scene } = this.simulation.view()
+          this.frame = { ms, scores, scene, seats: this.seats, action: game.action, directions: game.directions }
+        }
+        return {
+          ...active, phase: 'playing', startsAt, endsAt: this.nextAt, results: [],
+          arena: this.frame, lastSeq: self.seq,
+          board: { task: this.roundId, prompt: game.title, hint: game.rules, columns: 1, buttons: [] },
+        }
+      }
       return {
         ...active, phase: 'playing', startsAt, endsAt: this.nextAt, results: [],
         board: self.engine!.view(now - startsAt), lastSeq: self.seq,

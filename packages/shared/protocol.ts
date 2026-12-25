@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { GAME_IDS, MAX_PLAYERS, ROUNDS, board, id, press } from './game.ts'
+import { GAME_IDS, MAX_PLAYERS, ROUNDS, arena, board, id, press } from './game.ts'
 
 export const roomCode = z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/)
 const timestamp = z.int().nonnegative()
@@ -15,6 +15,10 @@ export const clientMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('start') }),
   z.strictObject({
     type: z.literal('press'), roundId: id, seq: sequence.positive(), ...press.shape,
+  }),
+  z.strictObject({
+    type: z.literal('control'), roundId: id, seq: sequence.positive(),
+    x: z.number().min(-1).max(1), y: z.number().min(-1).max(1), held: z.boolean(),
   }),
   z.strictObject({ type: z.literal('leave') }),
   z.strictObject({ type: z.literal('rematch') }),
@@ -64,7 +68,7 @@ export const room = z.discriminatedUnion('phase', [
     lastSeq: z.literal(0), results: z.array(result).max(0),
   }),
   z.strictObject({ ...pending, phase: z.literal('intro'), board: z.null(), lastSeq: z.literal(0) }),
-  z.strictObject({ ...pending, phase: z.literal('playing'), board, lastSeq: sequence }),
+  z.strictObject({ ...pending, phase: z.literal('playing'), board, arena: arena.optional(), lastSeq: sequence }),
   z.strictObject({ ...complete, phase: z.literal('results'), endsAt: timestamp }),
   z.strictObject({ ...complete, phase: z.literal('finished'), endsAt: z.null() }),
 ]).refine(snapshot => {

@@ -37,7 +37,11 @@ export class Party {
     const previous = this.sessions.get(identity.id)
     const session = { identity, peer }
     this.sessions.set(identity.id, session)
-    previous?.peer.close()
+    if (previous) {
+      const current = this.membership.get(identity.id)
+      if (current) current.release(current.find(identity.id)!, now)
+      previous.peer.close()
+    }
     peer.send({ type: 'welcome', selfId: identity.id, startCode: identity.startCode })
     const room = this.membership.get(identity.id)
     if (room) {
@@ -90,6 +94,7 @@ export class Party {
       this.membership.set(id, room)
     } else if (!room) return peer.send({ type: 'error', code: 'NOT_FOUND' })
     else if (msg.type === 'leave') {
+      room.release(room.find(id)!, now)
       room.leave(room.find(id)!)
       this.membership.delete(id)
       this.outside(session, now)

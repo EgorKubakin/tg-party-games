@@ -1,0 +1,131 @@
+import { render } from '../../tusa/demo/render.ts'
+import { palette } from '../../tusa/demo/draw.ts'
+import type { State } from '../../tusa/packages/games/src/index.ts'
+import type { Control, Room } from '../../packages/shared/index.ts'
+import { el } from './ui.ts'
+
+type Playing = Extract<Room, { phase: 'playing' }>
+export function createArena(initial: Playing, self: string, send: (command: Control) => void) {
+  const arena = initial.arena!
+  const canvas = el('canvas', 'field')
+  canvas.setAttribute('aria-label', initial.title)
+  const scores = el('div', 'score-strip')
+  const numbers = arena.seats.map((id, i) => {
+    const number = el('strong')
+    const seat = initial.game === 'football' && arena.seats.length === 4 ? i % 2 : i
+    const name = id === self ? 'Вы' : initial.players.find(p => p.id === id)!.name
+    const item = el('div', 'seat', el('b', '', String(i + 1)), el('span', '', name), number)
+    item.style.setProperty('--seat', palette[seat]!)
+    item.classList.toggle('mine', id === self)
+    scores.append(item)
+    return number
+  })
+  const thumb = el('span', 'stick-thumb')
+  const pad = el('div', 'stick', thumb)
+  pad.setAttribute('aria-label', 'Джойстик')
+  pad.hidden = !arena.directions
+  const action = el('button', 'primary action', arena.action)
+  const controls = el('div', 'arena-controls', pad, action)
+  const node = el('div', 'arena', scores, canvas, el('p', 'hint', initial.rules), controls)
+  node.dataset.game = initial.game
+  const handlers = new AbortController()
+  const opts = { signal: handlers.signal }
+  let x = 0, y = 0, held = false
+  let finger: number | undefined, buttonFinger: number | undefined
+  let last = ''
+  let moveTimer: ReturnType<typeof setTimeout> | undefined
+  const keys = new Set<string>()
+
+  function flush() {
+    clearTimeout(moveTimer)
+    moveTimer = undefined
+    const key = [x, y, held].join(',')
+    if (key === last) return
+    last = key
+    send({ x, y, held })
+  }
+  function direction(dx: number, dy: number, immediate: boolean) {
+    const length = Math.max(1, Math.hypot(dx, dy))
+    x = Math.round(dx / length * 100) / 100
+    y = Math.round(dy / length * 100) / 100
+    thumb.style.transform = `translate(${x * 65}%, ${y * 65}%)`
+    if (immediate) flush()
+    else moveTimer ??= setTimeout(flush, 55)
+  }
+  function point(event: PointerEvent, immediate: boolean) {
+    if (event.pointerId !== finger) return
+    const rect = pad.getBoundingClientRect()
+    const dx = (event.clientX - rect.left - rect.width / 2) / (rect.width * .32)
+    const dy = (event.clientY - rect.top - rect.height / 2) / (rect.height * .32)
+    if (Math.hypot(dx, dy) < .15) direction(0, 0, immediate)
+    else direction(dx, dy, immediate)
+  }
+  function hold(value: boolean) {
+    held = value
+    action.classList.toggle('held', held)
+    flush()
+  }
+  pad.onpointerdown = event => {
+    if (finger !== undefined) return
+    finger = event.pointerId
+    pad.setPointerCapture(finger)
+    point(event, true)
+  }
+  pad.onpointermove = event => point(event, false)
+  pad.onpointerup = pad.onpointercancel = pad.onlostpointercapture = event => {
+    if (event.pointerId !== finger) return
+    finger = undefined
+    direction(0, 0, true)
+  }
+  action.onpointerdown = event => {
+    if (buttonFinger !== undefined) return
+    buttonFinger = event.pointerId
+    action.setPointerCapture(buttonFinger)
+    hold(true)
+  }
+  action.onpointerup = action.onpointercancel = action.onlostpointercapture = event => {
+    if (event.pointerId !== buttonFinger) return
+    buttonFinger = undefined
+    hold(false)
+  }
+  controls.oncontextmenu = event => event.preventDefault()
+  function keyboard(e: KeyboardEvent) {
+    if (node.inert || node.closest('[inert]') || document.querySelector('dialog[open]')) return
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    const key = e.code
+    if (key === 'Space') {
+      e.preventDefault()
+      if (!e.repeat) hold(e.type === 'keydown')
+      return
+    }
+    if (!arena.directions || !['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)) return
+    e.preventDefault()
+    if (e.repeat) return
+    if (e.type === 'keydown') keys.add(key)
+    else keys.delete(key)
+    const down = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
+    direction(down('KeyD','ArrowRight') - down('KeyA','ArrowLeft'),
+      down('KeyS','ArrowDown') - down('KeyW','ArrowUp'), true)
+  }
+  function release() {
+    keys.clear()
+    buttonFinger = finger = undefined
+    held = false
+    action.classList.remove('held')
+    direction(0, 0, true)
+  }
+  window.addEventListener('keydown', keyboard, opts)
+  window.addEventListener('keyup', keyboard, opts)
+  window.addEventListener('blur', release, opts)
+  document.addEventListener('visibilitychange', release, opts)
+  function update(room: Playing) {
+    const frame = room.arena!
+    render(canvas, { id: room.game, ms: frame.ms, done: false, scores: frame.scores,
+      scene: frame.scene as State<typeof room.game> })
+    frame.scores.forEach((value, i) => {
+      const field = numbers[i]!
+      if (field.textContent !== String(value)) field.textContent = String(value)
+    })
+  }
+  return { node, update, release, destroy() { clearTimeout(moveTimer); handlers.abort() } }
+}

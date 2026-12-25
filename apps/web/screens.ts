@@ -15,14 +15,14 @@ export function home(invite: string | null, actions: {
   logo.alt = 'На кнопках'
   const top = el('header', 'bar', el('span', 'live', 'В сети'), tool('Как играть', 'help', actions.help))
   const format = el('p', 'format', el('span', '', icon('people'), '2–4 игрока'),
-    el('span', '', icon('clock'), '2,5 минуты'))
+    el('span', '', icon('clock'), '5 раундов'))
   const choices = invite
     ? [button('Войти в ' + invite, actions.accept, 'primary', 'play'),
       button('На главную', actions.dismiss, 'plain', 'back')]
     : [button('Создать комнату', actions.create, 'primary', 'plus'),
       button('Ввести код', actions.manual, 'secondary', 'code')]
   return el('section', 'home screen', top,
-    el('div', 'splash', el('h1', '', logo), el('h2', '', invite ? 'Вас зовут в игру!' : '5 игр на скорость и смекалку'), format),
+    el('div', 'splash', el('h1', '', logo), el('h2', '', invite ? 'Вас зовут в игру!' : '12 мини-игр для друзей'), format),
     el('div', 'choices', ...choices))
 }
 
