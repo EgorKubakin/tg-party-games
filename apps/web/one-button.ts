@@ -38,6 +38,7 @@ export function createOneButtonArena(initial: Playing, self: string, send: (comm
   const cue = el('p', 'tap-cue')
   cue.setAttribute('role', 'status')
   cue.setAttribute('aria-atomic', 'true')
+  const ownStatus = el('strong', 'tap-status')
   const detail = el('p', 'tap-detail')
   const fill = el('span', 'tap-fill')
   const target = el('span', 'tap-target')
@@ -50,7 +51,7 @@ export function createOneButtonArena(initial: Playing, self: string, send: (comm
   meter.setAttribute('aria-valuemin', '0')
   meter.setAttribute('aria-valuemax', '100')
   meter.setAttribute('aria-label', 'Шкала')
-  const stage = el('div', 'tap-stage', mode, cue, detail, meter)
+  const stage = el('div', 'tap-stage', mode, cue, ownStatus, detail, meter)
   const action = el('button', 'primary tap-action', arena.action)
   action.type = 'button'
   action.setAttribute('aria-keyshortcuts', 'Space Enter')
@@ -103,6 +104,9 @@ export function createOneButtonArena(initial: Playing, self: string, send: (comm
     stage.dataset.tone = scene.tone
     set(mode, cues[scene.tone])
     set(cue, scene.cue)
+    const currentStatus = scene.players?.[mySeat]?.status ?? ''
+    ownStatus.hidden = !currentStatus || currentStatus === scene.cue || currentStatus === scene.detail
+    set(ownStatus, currentStatus)
     detail.hidden = !scene.detail
     set(detail, scene.detail ?? '')
     const position = scene.players?.[mySeat]?.progress ?? scene.progress
@@ -124,7 +128,7 @@ export function createOneButtonArena(initial: Playing, self: string, send: (comm
     rows.forEach(({ value, status }, i) => {
       // Only a server snapshot can change the total.
       set(value, String(frame.scores[i] ?? scene.players?.[i]?.score ?? 0))
-      const label = scene.players?.[i]?.status ?? ''
+      const label = i === mySeat ? '' : scene.players?.[i]?.status ?? ''
       status.hidden = !label
       set(status, label)
     })

@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import './style.css'
+import { ROUNDS } from '../../packages/shared/index.ts'
 import { createArena } from './arena.ts'
 import { Connection, type View } from './connection.ts'
 import { copyText, getInitData, inviteLink, platformReady, preparePlatform, setArenaGestureLock, shareInvite, showBack } from './telegram.ts'
@@ -50,7 +51,8 @@ function help() {
   displaySheet('Как играть',
     el('ol', 'quick-guide',
       el('li', '', 'Создай комнату и отправь друзьям код или ссылку.'),
-      el('li', '', 'Когда все нажмут «Готов», ведущий запустит матч из пяти игр.'),
+      el('li', '', `Когда все нажмут «Готов», ведущий запустит матч. Вы сыграете ${ROUNDS} случайных игр.`),
+      el('li', '', 'В каждом раунде одна игровая кнопка: когда нажать или отпустить, подскажет экран.'),
       el('li', '', 'За места в каждой игре дают 3, 2, 1 или 0 баллов. Побеждает тот, кто набрал больше за весь матч.')),
     screens.gameGuide(),
     button('Понятно', () => sheet.close(), 'primary'))

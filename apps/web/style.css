@@ -484,3 +484,11 @@ button.tap-action.held {
   .arena-one-button .tap-scores { grid-column: 1 / -1 }
   .arena-one-button button.tap-action { min-height: 56px; align-self: stretch }
 }
+
+.tap-status { color: var(--text); font-size: clamp(13px, 3.8vw, 16px); line-height: 1.15; overflow-wrap: anywhere }
+@media (orientation: landscape) and (max-height: 360px) and (min-width: 560px) {
+  :root[data-viewport="compact"] .arena.arena-one-button { grid-template-rows: auto minmax(0, 1fr) }
+  .arena-one-button .tap-scores { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .arena-one-button .tap-cue { font-size: 23px }
+  .arena-one-button .tap-mode { display: none }
+}

@@ -16,7 +16,7 @@ export function home(invite: string | null, actions: {
   logo.alt = 'На кнопках'
   const top = el('header', 'bar', el('span', 'live', 'В сети'), tool('Как играть', 'help', actions.help))
   const format = el('p', 'format', el('span', '', icon('people'), '2–4 игрока'),
-    el('span', '', icon('clock'), '5 раундов'))
+    el('span', '', icon('clock'), ROUNDS + ' раундов'))
   const choices = invite
     ? [button('Войти в ' + invite, actions.accept, 'primary', 'play'),
       button('На главную', actions.dismiss, 'plain', 'back')]
@@ -70,7 +70,7 @@ export function lobby(room: Lobby, id: string, actions: {
 }
 
 function roundLabel(n: number) {
-  return 'Раунд ' + n + (import.meta.env.DEV ? '' : ' из ' + ROUNDS)
+  return 'Раунд ' + n + ' из ' + ROUNDS
 }
 
 function ruleLines(controls: string, result: string) {
