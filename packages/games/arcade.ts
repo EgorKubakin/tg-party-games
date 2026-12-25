@@ -207,4 +207,3 @@ export function startArcade(id: ArcadeGameId, seed: number, players: number): Si
       id === 'catapult-duel' ? archers.map(a => a.score) : [...puck.scores], scene: snapshot() }),
   }
 }
-

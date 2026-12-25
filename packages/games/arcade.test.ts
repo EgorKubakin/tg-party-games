@@ -77,4 +77,3 @@ test('arcade rounds expire on time and reject forged axes, invalid seats, and la
     assert.equal(g.input(0, 1, pad(true), 90001), false)
   }
 })
-

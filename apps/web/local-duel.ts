@@ -309,4 +309,3 @@ export function createLocalDuel(exit: () => void) {
   pick()
   return { node: shell, back: () => shell.classList.contains('duel-active') || !shell.querySelector('[data-local-match]') ? pick() : dismiss(), destroy: () => { stop(); aborter.abort() } }
 }
-

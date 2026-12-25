@@ -169,4 +169,3 @@ export class LocalRound {
 export function matchCredits([a, b]: Pair<number>): Pair<number> {
   return a === b ? [1, 1] : a > b ? [2, 0] : [0, 2]
 }
-

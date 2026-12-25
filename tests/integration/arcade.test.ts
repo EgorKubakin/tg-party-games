@@ -59,4 +59,3 @@ test('legacy rooms never randomly mix the arcade rounds', () => {
   assert.equal(first.matchRounds, undefined)
   assert.ok(!first.game?.endsWith('-duel'))
 })
-

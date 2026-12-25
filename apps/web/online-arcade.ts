@@ -139,4 +139,3 @@ export function createOnlineArcade(initial: Playing, id: ArcadeGameId, self: str
     destroy() { aborter.abort(); painter.destroy() },
   }
 }
-

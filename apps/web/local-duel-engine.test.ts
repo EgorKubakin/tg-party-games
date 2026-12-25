@@ -101,4 +101,3 @@ test('match points do not reward raw score from any one game more than another',
   assert.deepEqual(matchCredits([1, 99]), [0, 2])
   assert.deepEqual(matchCredits([0, 0]), [1, 1])
 })
-
