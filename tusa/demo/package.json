@@ -1,0 +1,17 @@
+{
+  "name": "tusa-offline-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test ../packages/games/test/*.test.ts",
+    "check": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@fontsource-variable/nunito": "5",
+    "@fontsource-variable/unbounded": "5",
+    "esbuild": "0.27",
+    "typescript": "6.0.3",
+    "@types/node": "24.19.4"
+  }
+}
