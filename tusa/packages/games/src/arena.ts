@@ -252,7 +252,7 @@ function nearestTile(p: Point) {
 function onTile(p: Point, tile: Point) {
   return Math.max(Math.abs(p.x - tile.x), Math.abs(p.y - tile.y)) <= tileSize / 2
 }
-function landing(a: Point, c: Control) {
+function landing(a: Point, c: Point) {
   if (Math.hypot(c.x, c.y) < 0.15) return { x: a.x, y: a.y }
   const angle = (Math.round((Math.atan2(c.y, c.x) * 4) / Math.PI) * Math.PI) / 4
   const p = nearestTile(a)
@@ -304,7 +304,7 @@ export function lava({ n, random }: Config): Game<Roster & { platforms: Platform
         const c = controls[i]
         if (c.tap && !cooldown[i]) {
           cooldown[i] = 800
-          flights[i] = { start: ms, from: { x: a.x, y: a.y }, to: landing(a, c) }
+          flights[i] = { start: ms, from: { x: a.x, y: a.y }, to: landing(a, c.tapDirection ?? c) }
         }
         const f = flights[i]
         if (f) {

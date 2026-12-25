@@ -14,7 +14,7 @@ export const ids = [
 ] as const
 export type Id = (typeof ids)[number]
 export type Mode = 'solo' | 'teams'
-export type Control = { x: number; y: number; held: boolean; tap: boolean }
+export type Control = { x: number; y: number; held: boolean; tap: boolean; tapDirection?: Point }
 export type Point = { x: number; y: number }
 export type Actor = Point & { vx: number; vy: number; alive: boolean; score: number }
 export type Bot = { x: number; y: number; held: boolean }

@@ -43,6 +43,23 @@ test('Удержание, повторы, короткий тап, потеря 
   assert.deepEqual(tap.view().scores, [-1, 0])
 })
 
+test('Короткий прыжок запоминает направление нажатия до следующего тика', () => {
+  const game = start('lava', { seed: 1, n: 2 })
+  const before = game.view().scene.actors[0]
+  assert.ok(game.input(0, 1, { x: 1, y: 1, held: true }, 1))
+  assert.ok(game.input(0, 2, { x: -1, y: 0, held: false }, 2))
+  game.advance(520)
+  const after = game.view().scene.actors[0]
+  assert.equal(after.x, before.x + 106)
+  assert.equal(after.y, before.y + 106)
+
+  const disconnected = start('lava', { seed: 1, n: 2 })
+  assert.ok(disconnected.input(0, 1, { x: 1, y: 0, held: true }, 1))
+  disconnected.release(0, 2)
+  disconnected.advance(520)
+  assert.deepEqual(disconnected.view().scene.actors[0], before)
+})
+
 for (const id of ids) {
   test(id + ' · 100 seed, четыре независимых экземпляра и восстановление после паузы', () => {
     for (let seed = 0; seed < 100; seed++) {

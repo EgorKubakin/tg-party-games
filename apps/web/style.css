@@ -313,3 +313,30 @@ dialog p, .panel p { font-weight: 550 }
   .action { width: 48%; font-size: 15px; padding: 4px }
   .seat { padding: 2px; font-size: 12px; gap: 2px }
 }
+
+/* A Telegram sheet can have much less usable height than the browser window. */
+:root[data-viewport="compact"] .play {
+  gap: 5px;
+  padding-block: calc(6px + var(--safe-top)) calc(8px + var(--safe-bottom));
+  overflow-y: auto;
+}
+:root[data-viewport="compact"] .play .track { display: none }
+:root[data-viewport="compact"] .play .game-name h2 { font-size: 16px }
+:root[data-viewport="compact"] .play .timer { font-size: 18px; padding: 4px 8px }
+
+@media (orientation: portrait), (max-width: 559px) {
+  :root[data-viewport="compact"] .arena {
+    display: grid;
+    grid-template-rows: auto minmax(72px, 1fr) auto;
+    gap: 5px;
+    justify-content: stretch;
+  }
+  :root[data-viewport="compact"] .arena .hint { display: none }
+  :root[data-viewport="compact"] .field {
+    width: 100%; height: 100%; max-height: none; min-width: 0;
+    align-self: stretch;
+  }
+  :root[data-viewport="compact"] .seat { padding-block: 1px; font-size: 12px }
+  :root[data-viewport="compact"] .stick { width: clamp(56px, calc(var(--app-height) * .19), 92px) }
+  :root[data-viewport="compact"] .action { height: 50px; min-height: 48px; font-size: 16px; border-radius: 22px }
+}

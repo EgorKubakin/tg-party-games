@@ -109,7 +109,11 @@ export function start<I extends Id>(id: I, options: Options) {
   function update(i: number, c: Bot) {
     const len = Math.max(1, Math.hypot(c.x, c.y)),
       last = controls[i]
-    controls[i] = { x: c.x / len, y: c.y / len, held: c.held, tap: last.tap || (!last.held && c.held) }
+    const direction = { x: c.x / len, y: c.y / len }
+    // A button can go down and up between ticks. Queue its original aim,
+    // but keep movement and held state up to date for the next tick.
+    const tapDirection = last.tapDirection ?? (!last.held && c.held ? direction : undefined)
+    controls[i] = { ...direction, held: c.held, tap: tapDirection !== undefined, tapDirection }
   }
   function advance(elapsedMs: number) {
     if (!Number.isFinite(elapsedMs) || elapsedMs < cursor || done) return
@@ -118,7 +122,10 @@ export function start<I extends Id>(id: I, options: Options) {
       ms += stepMs
       for (const i of bots) update(i, game.bot(i, ms))
       done = game.tick(ms, controls)
-      for (const c of controls) c.tap = false
+      for (const c of controls) {
+        c.tap = false
+        c.tapDirection = undefined
+      }
     }
   }
   function input(i: number, sequence: number, c: Bot, elapsedMs: number) {

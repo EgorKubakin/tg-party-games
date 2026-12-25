@@ -109,3 +109,44 @@ test('raw launch data, readiness, live insets, theme and native navigation', t =
   assert.ok(!app.BackButton.isVisible)
   assert.deepEqual(calls, ['bind', 'ready', 'expand', 'enable', 'back', 'disable'])
 })
+
+test('compact layout follows the live Telegram height and insets, not just the browser window', t => {
+  const listeners = new Map<string, () => void>()
+  const dataset: Record<string, string> = {}
+  const styles = new Map<string, string>()
+  const app = {
+    initData: 'fixture', viewportHeight: 640,
+    safeAreaInset: { top: 24, bottom: 20 },
+    contentSafeAreaInset: { top: 0 },
+    isVersionAtLeast: () => true,
+    onEvent: (name: string, listener: () => void) => listeners.set(name, listener),
+  }
+  const visual = {
+    height: 800,
+    addEventListener: (name: string, listener: () => void) => listeners.set('visual:' + name, listener),
+  }
+  browser(t, {
+    Telegram: { WebApp: app }, innerHeight: 844, visualViewport: visual, addEventListener() {},
+    document: { documentElement: { dataset, style: { setProperty: styles.set.bind(styles) } } },
+  })
+  preparePlatform(() => {})
+  assert.equal(dataset.viewport, 'regular')
+  app.contentSafeAreaInset.top = 48
+  listeners.get('contentSafeAreaChanged')!()
+  assert.equal(dataset.viewport, 'compact')
+  assert.match(styles.get('--safe-top')!, /24px.*48px/)
+
+  app.viewportHeight = 370
+  listeners.get('viewportChanged')!()
+  assert.equal(styles.get('--app-height'), '370px')
+  assert.equal(dataset.viewport, 'compact')
+
+  app.viewportHeight = 700
+  app.contentSafeAreaInset.top = 0
+  listeners.get('viewportChanged')!()
+  assert.equal(dataset.viewport, 'regular')
+  visual.height = 420
+  listeners.get('visual:resize')!()
+  assert.equal(styles.get('--app-height'), '420px')
+  assert.equal(dataset.viewport, 'compact')
+})
