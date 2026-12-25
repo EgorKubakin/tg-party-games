@@ -12,9 +12,18 @@ type Stage = { update(): void }
 const tickets = {
   harbor: 'Лови просвет', catapult: 'Поймай силу', puck: 'Отбей шайбу',
 } as const
-const quickRules = {
-  harbor: 'Полоса → тап', catapult: 'Держи → отпусти', puck: 'Подпусти → бей',
-} as const
+function padIcon(id: LocalId) {
+  const ns = 'http://www.w3.org/2000/svg'
+  const img = document.createElementNS(ns, 'svg')
+  img.setAttribute('viewBox', '0 0 32 32')
+  img.setAttribute('aria-hidden', 'true')
+  img.innerHTML = ({
+    harbor: '<path d="M4 13h24m-6-6 6 6-6 6M28 22H4m6-6-6 6 6 6"/>',
+    catapult: '<path d="M7 25h16m-12 0 5-9 5 9m-8-7 11-9M22 6a2.8 2.8 0 1 1 0 5.6A2.8 2.8 0 0 1 22 6Z"/>',
+    puck: '<circle cx="18" cy="16" r="6"/><path d="M3 16h7m14-8 3-3m0 11h3m-6 8 3 3"/>',
+  })[id]
+  return img
+}
 
 export function createLocalDuel(exit: () => void) {
   const shell = el('section', 'local-duel')
@@ -135,12 +144,18 @@ export function createLocalDuel(exit: () => void) {
     const pause = tool('Выйти из этой дуэли', 'back', pick)
     pause.classList.add('duel-exit')
     const info = el('div', 'duel-game-head', pause, details, orientation())
-    const notes: Pair<HTMLElement> = [el('small', 'duel-status'), el('small', 'duel-status')]
     const scores: Pair<HTMLElement> = [el('b', 'duel-score', '0'), el('b', 'duel-score', '0')]
+    const scoreHUD = el('div', 'duel-score-hud')
+    for (const p of indices) {
+      const area = el('div', 'duel-score-side', scores[p])
+      area.dataset.scorePlayer = String(p)
+      area.setAttribute('aria-label', names[p] + ': счёт')
+      scoreHUD.append(area)
+    }
     let pads!: Pair<HTMLButtonElement>
     pads = indices.map(p => {
-      const caption = el('span', 'duel-pad-caption', el('small', '', names[p]), el('strong', '', game!.level.action), notes[p])
-      const key = el('button', 'duel-pad', el('span', 'duel-pad-inner', caption, scores[p]))
+      const key = el('button', 'duel-pad')
+      key.append(padIcon(id))
       key.type = 'button'
       key.dataset.player = String(p)
       key.setAttribute('aria-label', names[p] + ': ' + game!.level.action)
@@ -188,7 +203,7 @@ export function createLocalDuel(exit: () => void) {
       }
     }
 
-    const place = el('div', 'duel-field', artwork, cover)
+    const place = el('div', 'duel-field', artwork, scoreHUD, cover)
     shell.replaceChildren(info, pads[1], place, pads[0])
     const updateHarbor = id === 'harbor' ? createHarbor(artwork) : undefined
     const updateCatapult = id === 'catapult' ? createCatapult(artwork) : undefined
@@ -207,27 +222,22 @@ export function createLocalDuel(exit: () => void) {
         timer.textContent = Math.ceil(sceneGame.level.duration - sceneGame.elapsed) + ' с'
         const points = sceneGame.scores()
         for (const p of indices) {
-          const note = notes[p], pad = pads[p]
+          const pad = pads[p]
           pad.dataset.held = String(sceneGame.pressed[p])
           scores[p].textContent = String(points[p])
-          let text: string = quickRules[id]
           let cue = ''
           if (view.id === 'catapult') {
             const a = view.scene.archers[p]
-            if (a.held && Math.abs(a.goal - a.power) <= .115) { text = 'Отпусти сейчас'; cue = 'good' }
-            else if (a.held && a.power > a.goal + .115) { text = 'Слишком сильно'; cue = 'bad' }
-            else if (a.held) text = 'Натяжение…'
-            else if (a.shot) text = a.shot.hit ? 'В цель!' : 'Мимо'
+            if ((a.held && Math.abs(a.goal - a.power) <= .115) || a.shot?.hit) cue = 'good'
+            else if ((a.held && a.power > a.goal + .115) || a.shot) cue = 'bad'
           } else if (view.id === 'harbor') {
-            if (view.scene.racers[p].hit > sceneGame.elapsed) { text = 'Задел ящик'; cue = 'bad' }
-            else if (view.scene.racers[p].dodge > sceneGame.elapsed) { text = 'Чисто!'; cue = 'good' }
+            if (view.scene.racers[p].hit > sceneGame.elapsed) cue = 'bad'
+            else if (view.scene.racers[p].dodge > sceneGame.elapsed) cue = 'good'
           } else {
             const h = view.scene
             const coming = p === 0 ? h.vy > 0 : h.vy < 0
-            if (coming && Math.abs(h.y) > .71 && Math.sign(h.y) === Math.sign(h.vy)) { text = 'Бей!'; cue = 'good' }
-            else if (sceneGame.elapsed < h.serveAt) text = 'Подача…'
+            if (coming && Math.abs(h.y) > .71 && Math.sign(h.y) === Math.sign(h.vy)) cue = 'good'
           }
-          if (note.textContent !== text) note.textContent = text
           if (pad.dataset.cue !== cue) pad.dataset.cue = cue
         }
       },
