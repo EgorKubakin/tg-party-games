@@ -340,3 +340,34 @@ dialog p, .panel p { font-weight: 550 }
   :root[data-viewport="compact"] .stick { width: clamp(56px, calc(var(--app-height) * .19), 92px) }
   :root[data-viewport="compact"] .action { height: 50px; min-height: 48px; font-size: 16px; border-radius: 22px }
 }
+
+
+/* Non-game screens: light structure and one clear next action. */
+.row-tools { display: flex; align-items: center; gap: 8px }
+.round-intro .intro { margin-block: auto; display: grid; gap: clamp(8px, 2dvh, 18px); padding-block: 4px }
+.round-intro .large { font-size: clamp(24px, 7.5vw, 36px) }
+.start-in { justify-self: start; font-size: 15px; color: var(--quiet); font-variant-numeric: tabular-nums }
+.start-in .timer { display: inline-block; min-width: 1.15ch; color: var(--text); font-size: 20px }
+.rule-lines { display: grid; gap: 9px }
+.rule-lines p { font-size: clamp(14px, 4.35vw, 18px); font-weight: 500; line-height: 1.3; }
+.rule-lines strong { display: block; margin-bottom: 3px; font-size: 13px; font-weight: 750; color: var(--quiet); letter-spacing: 0 }
+.round-intro .rule-lines { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px }
+.quick-guide { padding-inline-start: 22px; display: grid; gap: 7px; color: var(--text) }
+.game-guide { border-top: 1px solid var(--line); padding-top: 12px }
+.game-guide h3 { margin: 0 0 4px; font-size: 18px }
+.game-guide details + details { border-top: 1px solid var(--line) }
+.game-guide summary { cursor: pointer; min-height: 44px; padding: 10px 0; font-weight: 650 }
+.game-guide .rule-lines { padding: 0 0 12px 18px }
+.lobby .ticket, .results .summary, .finished .summary {
+  color: var(--text); background: var(--paper); border: 1px solid var(--line); border-radius: 16px; box-shadow: none;
+}
+.lobby .ticket .overline, .results .summary .overline, .finished .summary .overline { color: var(--quiet); text-transform: none; letter-spacing: 0; font-size: 14px }
+.lobby .ticket > button { border: 1px solid var(--line); background: var(--base); color: var(--text); box-shadow: none }
+.lobby .ticket button.tool { border: 1px solid var(--line); background: var(--paper); color: var(--text); box-shadow: none }
+.lobby .list, .results .list, .finished .list { border: 1px solid var(--line); border-radius: 16px; box-shadow: none }
+.results .summary p { font-weight: 500 }
+.finished .final svg { width: 28px; height: 28px; }
+@media (max-height: 520px) {
+  .round-intro .intro { margin-block: 0 auto }
+  .round-intro .rule-lines { padding: 8px 10px; gap: 6px }
+}

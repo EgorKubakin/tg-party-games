@@ -40,9 +40,11 @@ function displaySheet(title: string, ...items: HTMLElement[]) {
 
 function help() {
   displaySheet('Как играть',
-    el('p', '', 'Создайте комнату и отправьте друзьям ссылку или код. Каждый играет со своего телефона.'),
-    el('p', '', 'Когда все нажмут «Готов», ведущий запускает матч. Перед каждой игрой есть 5 секунд на правила. Двигайтесь джойстиком или стрелками, для действия нажмите кнопку или пробел.'),
-    el('p', '', 'За места дают 3, 2, 1 и 0 баллов. Если у нескольких игроков лучший общий результат, они побеждают вместе.'),
+    el('ol', 'quick-guide',
+      el('li', '', 'Создай комнату и отправь друзьям код или ссылку.'),
+      el('li', '', 'Когда все нажмут «Готов», ведущий запустит матч из пяти игр.'),
+      el('li', '', 'За места в каждой игре дают 3, 2, 1 или 0 баллов. Побеждает тот, кто набрал больше за весь матч.')),
+    screens.gameGuide(),
     button('Понятно', () => sheet.close(), 'primary'))
 }
 
@@ -175,7 +177,7 @@ function mount() {
   switch (room.phase) {
     case 'lobby':
       return screens.lobby(room, selfId, {
-        copy: () => copy(room.code, 'Код'), invite: () => invitation(room.code), leave: back,
+        copy: () => copy(room.code, 'Код'), invite: () => invitation(room.code), leave: back, help,
         toggle: () => send({ type: 'ready', value: !room.players.find(p => p.id === selfId)!.ready }),
         start: () => send({ type: 'start' }),
       })

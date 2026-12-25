@@ -1,4 +1,5 @@
-import { MAX_PLAYERS, ROUNDS, type Room } from '../../packages/shared/index.ts'
+import { GAME_IDS, MAX_PLAYERS, ROUNDS, type Room } from '../../packages/shared/index.ts'
+import { partyRules } from '../../packages/shared/party-rules.ts'
 import { el, button, tool, person, avatar, icon } from './ui.ts'
 import { canStart, lobbyHint, standings } from './model.ts'
 import hero from './hero.svg'
@@ -22,7 +23,7 @@ export function home(invite: string | null, actions: {
     : [button('Создать комнату', actions.create, 'primary', 'plus'),
       button('Ввести код', actions.manual, 'secondary', 'code')]
   return el('section', 'home screen', top,
-    el('div', 'splash', el('h1', '', logo), el('h2', '', invite ? 'Вас зовут в игру!' : '12 мини-игр для друзей'), format),
+    el('div', 'splash', el('h1', '', logo), el('h2', '', invite ? 'Вас зовут в игру' : '12 игр на компанию'), format),
     el('div', 'choices', ...choices))
 }
 
@@ -31,7 +32,7 @@ export function header(title: string, leave: () => void) {
 }
 
 export function lobby(room: Lobby, id: string, actions: {
-  copy: () => void, invite: () => void, toggle: () => void, start: () => void, leave: () => void,
+  copy: () => void, invite: () => void, toggle: () => void, start: () => void, leave: () => void, help: () => void,
 }) {
   const me = room.players.find(p => p.id === id)!
   const code = el('strong', 'room-code', room.code)
@@ -62,7 +63,9 @@ export function lobby(room: Lobby, id: string, actions: {
     choices.append(start)
   }
   choices.append(ready)
-  return el('section', 'screen lobby', header('Комната', actions.leave), ticket,
+  const top = el('header', 'bar', el('h1', '', 'Комната'),
+    el('div', 'row-tools', tool('Как играть', 'help', actions.help), tool('Выйти из комнаты', 'exit', actions.leave)))
+  return el('section', 'screen lobby', top, ticket,
     el('div', 'roster', el('h2', '', 'Игроки ', el('span', 'count', room.players.length + ' / ' + MAX_PLAYERS)), list), choices)
 }
 
@@ -70,9 +73,28 @@ function roundLabel(n: number) {
   return 'Раунд ' + n + (import.meta.env.DEV ? '' : ' из ' + ROUNDS)
 }
 
+function ruleLines(controls: string, result: string) {
+  return el('div', 'rule-lines',
+    el('p', '', el('strong', '', 'Что делать'), controls),
+    el('p', '', el('strong', '', 'Как выиграть'), result))
+}
+
+export function gameGuide() {
+  const guide = el('div', 'game-guide', el('h3', '', 'Правила мини-игр'))
+  for (const id of GAME_IDS) {
+    const [title, controls, result] = partyRules[id]
+    guide.append(el('details', '', el('summary', '', title), ruleLines(controls, result)))
+  }
+  return guide
+}
+
 export function intro(room: Extract<Room, { phase: 'intro' }>, leave: () => void) {
-  return el('section', 'screen', header(roundLabel(room.round), leave),
-    el('div', 'middle intro', el('div', 'dial timer'), el('h2', 'large', room.title), el('p', 'rule', room.rules)))
+  const [controls = '', result] = room.rules.split('\n')
+  const rules = result ? ruleLines(controls, result) : el('p', 'rule', room.rules)
+  const timer = el('strong', 'timer')
+  return el('section', 'screen round-intro', header(roundLabel(room.round), leave),
+    el('div', 'intro', el('div', 'start-in', 'Старт через ', timer, ' с'),
+      el('h2', 'large', room.title), rules))
 }
 
 export function playing(room: Extract<Room, { phase: 'playing' }>, board: HTMLElement, leave: () => void) {
@@ -99,10 +121,10 @@ export function results(room: Results, self: string, leave: () => void) {
   const summary = el('section', 'summary',
     el('small', 'overline', room.title),
     el('h2', 'large', mine ? mine.place + '-е место' : 'Итоги раунда'))
-  if (mine) summary.append(el('p', '', 'Результат ' + mine.score + '  ·  +' + mine.earned + ' к общему счёту'))
+  if (mine) summary.append(el('p', '', 'Очки в игре: ' + mine.score + '. В зачёт матча: +' + mine.earned + '.'))
   return el('section', 'screen results', header(roundLabel(room.round), leave), summary,
-    el('div', 'roster', el('div', 'bar legend', 'Игроки', el('span', '', 'Счёт  /  Баллы')), list),
-    el('div', 'next', 'Дальше через ', el('b', 'timer')))
+    el('div', 'roster', el('div', 'bar legend', 'Игроки', el('span', '', 'Игра / Матч')), list),
+    el('div', 'next', 'Продолжим через ', el('b', 'timer')))
 }
 
 export function finished(room: Finished, self: string, again: () => void, leave: () => void) {
