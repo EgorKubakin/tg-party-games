@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict'
+import { test, type TestContext } from 'node:test'
+import {
+  copyText, getInitData, inviteLink, platformReady, preparePlatform, shareInvite, showBack,
+} from './telegram.ts'
+
+const link = 'https://t.me/Party_Bot?startapp=ABC234'
+
+function browser(t: TestContext, value: object) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { value, configurable: true })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'window', original)
+    else Reflect.deleteProperty(globalThis, 'window')
+  })
+}
+
+test('invites contain only a public bot name and an unambiguous room code', () => {
+  assert.equal(inviteLink(' @Party_Bot ', 'ABC234'), link)
+  for (const name of ['', 'Party', 'https://t.me/Party_Bot', 'a?x=1bot', 'x'.repeat(30) + 'bot']) {
+    assert.equal(inviteLink(name, 'ABC234'), null)
+  }
+  assert.equal(inviteLink('Party_Bot', 'ABC201'), null)
+  assert.equal(inviteLink('Party_Bot', 'ABC234&mode=compact'), null)
+})
+
+test('Telegram receives one encoded share link, older clients fall back to copying', t => {
+  let supported = false
+  const opened: string[] = []
+  const app = {
+    isVersionAtLeast: (version: string) => supported || version !== '7.0',
+    openTelegramLink: (url: string) => { opened.push(url) },
+  }
+  browser(t, { Telegram: { WebApp: app } })
+  assert.equal(shareInvite(link), false)
+  supported = true
+  assert.equal(shareInvite('https://example.org/Party_Bot?startapp=ABC234'), false)
+  assert.equal(shareInvite(link + '&extra=value'), false)
+  assert.equal(shareInvite(link), true)
+  assert.equal(opened.length, 1)
+  const share = new URL(opened[0]!)
+  assert.equal(share.origin + share.pathname, 'https://t.me/share/url')
+  assert.equal(share.searchParams.get('url'), link)
+  assert.match(share.searchParams.get('text')!, /ABC234/)
+  app.openTelegramLink = () => { throw new Error('Unavailable') }
+  assert.equal(shareInvite(link), false)
+})
+
+test('regular browsers can copy the code or report clipboard denial', async t => {
+  let copied = ''
+  const clipboard = { writeText: async (value: string) => { copied = value } }
+  browser(t, { navigator: { clipboard } })
+  assert.equal(getInitData(), '')
+  assert.equal(shareInvite(link), false)
+  assert.equal(await copyText('ABC234'), true)
+  assert.equal(copied, 'ABC234')
+  clipboard.writeText = async () => { throw new Error('Permission denied') }
+  assert.equal(await copyText(link), false)
+})
+
+test('raw launch data, readiness, live insets, theme and native navigation', t => {
+  const calls: string[] = []
+  const listeners = new Map<string, () => void>()
+  const dataset: Record<string, string> = {}
+  const styles = new Map<string, string>()
+  const app = {
+    initData: 'start_param=ABC234&user=%7B%7D&value=a+b%20c',
+    viewportHeight: 640, colorScheme: 'dark',
+    safeAreaInset: { top: 20 }, contentSafeAreaInset: { top: 14 },
+    isVersionAtLeast: () => true,
+    onEvent: (name: string, listener: () => void) => listeners.set(name, listener),
+    BackButton: {
+      isVisible: false,
+      onClick: (listener: () => void) => {
+        calls.push('bind')
+        listeners.set('back', listener)
+      },
+      show() { this.isVisible = true },
+      hide() { this.isVisible = false },
+    },
+    ready: () => calls.push('ready'), expand: () => calls.push('expand'),
+    enableClosingConfirmation: () => calls.push('enable'),
+    disableClosingConfirmation: () => calls.push('disable'),
+  }
+  browser(t, {
+    Telegram: { WebApp: app }, innerHeight: 700, addEventListener() {},
+    document: { documentElement: { dataset, style: { setProperty: styles.set.bind(styles) } } },
+  })
+  assert.equal(getInitData(), app.initData)
+  preparePlatform(() => calls.push('old'))
+  preparePlatform(() => calls.push('back'))
+  assert.deepEqual(calls, ['bind'])
+  platformReady()
+  assert.equal(dataset.theme, 'dark')
+  assert.equal(styles.get('--app-height'), '640px')
+  app.colorScheme = 'light'
+  app.viewportHeight = 460
+  app.contentSafeAreaInset.top = 48
+  listeners.get('themeChanged')!()
+  listeners.get('viewportChanged')!()
+  listeners.get('contentSafeAreaChanged')!()
+  assert.equal(dataset.theme, 'light')
+  assert.equal(styles.get('--app-height'), '460px')
+  assert.match(styles.get('--safe-top')!, /20px.*48px/)
+  showBack(true, true)
+  assert.ok(app.BackButton.isVisible)
+  listeners.get('back')!()
+  showBack(false, false)
+  assert.ok(!app.BackButton.isVisible)
+  assert.deepEqual(calls, ['bind', 'ready', 'expand', 'enable', 'back', 'disable'])
+})
