@@ -68,7 +68,7 @@ export const fixtures = {
     ],
   }),
   finished: state(now + ROUNDS * (INTRO_MS + ROUND_MS + RESULTS_MS), {
-    ...resultsRoom, phase: 'finished', round: ROUNDS, roundId: 'match-1-round-5',
+    ...resultsRoom, phase: 'finished', round: ROUNDS, roundId: 'match-1-round-' + ROUNDS,
     game: 'tower', title: 'Белая ворона', rules: 'Найди отличающийся знак.',
     players: players.map((p, i) => ({ ...p, total: [5, 7, 8, 10][i]! })),
     endsAt: null, lastSeq: 12,

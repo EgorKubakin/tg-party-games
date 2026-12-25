@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  ERROR_CODES, GAME_IDS, POINTS_BY_PLACE, ROUND_MS, board, clientMessage, roomCode,
+  ERROR_CODES, GAME_IDS, POINTS_BY_PLACE, ROUND_MS, ROUNDS, board, clientMessage, roomCode,
   serverMessage, type ClientMessage,
 } from './index.ts'
 import { fixtures, errors, examplePress } from './fixtures.ts'
@@ -71,7 +71,7 @@ test('board rejects invalid layout, duplicated IDs and private data', () => {
 
 test('reject inconsistent room membership, phase, timer and leaked fields', () => {
   for (const change of [
-    { phase: 'intro' }, { board: null }, { round: 6 }, { game: 'custom' }, { lastSeq: -1 },
+    { phase: 'intro' }, { board: null }, { round: ROUNDS + 1 }, { game: 'custom' }, { lastSeq: -1 },
     { startsAt: playing.endsAt }, { hostId: 'p5' }, { players: [] },
     { players: [...playing.players, { ...playing.players[0], id: 'p5' }] },
     { players: [playing.players[0], playing.players[0]] }, { roundId: null }, { seed: 3 },

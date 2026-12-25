@@ -5,7 +5,10 @@ import type { start } from '../../tusa/packages/games/src/index.ts'
 
 export const GAME_IDS = ids
 export type GameId = typeof GAME_IDS[number]
-export type Simulation = ReturnType<typeof start>
+type LegacySimulation = ReturnType<typeof start>
+export type Simulation = Omit<LegacySimulation, 'view'> & {
+  view(): { id: GameId; ms: number; done: boolean; scores: number[]; scene: Record<string, unknown> }
+}
 export interface ArenaGame {
   id: GameId
   title: string
@@ -30,7 +33,7 @@ export type Control = { x: number; y: number; held: boolean }
 
 export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 4
-export const ROUNDS = 5
+export const ROUNDS = 7
 export const INTRO_MS = 5_000
 export const ROUND_MS = 20_000
 export const RESULTS_MS = 5_000

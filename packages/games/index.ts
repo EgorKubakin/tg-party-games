@@ -1,15 +1,14 @@
-import { catalog, directions, ids, start } from '../../tusa/packages/games/src/index.ts'
-import type { ArenaGame } from '../shared/index.ts'
+import { GAME_IDS, type ArenaGame } from '../shared/index.ts'
 import { partyRules } from '../shared/party-rules.ts'
+import { oneButtonCatalog, startOneButton } from './one-button.ts'
 
-// A finite fallback also ends goal-based games when all participants are idle.
-export const games: readonly ArenaGame[] = ids.map(id => {
-  const [, , action, seconds] = catalog[id]
+export const games: readonly ArenaGame[] = GAME_IDS.map(id => {
+  const { action, seconds } = oneButtonCatalog[id]
   const [title, controls, result] = partyRules[id]
   return {
-    id, title, action, directions: directions(id),
+    id, title, action, directions: false,
     rules: controls + '\n' + result,
-    duration: (seconds || (id === 'heat' ? 75 : 60)) * 1000,
-    create: (seed, n) => start(id, { seed, n, mode: id === 'football' && n === 4 ? 'teams' : 'solo' }),
+    duration: seconds * 1000,
+    create: (seed, players) => startOneButton(id, seed, players),
   }
 })

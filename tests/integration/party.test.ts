@@ -110,7 +110,7 @@ test('exact boundaries, stale commands, personal boards, timed view and one awar
   assert.equal(host.errors.filter(code => code === 'INVALID').length, 4)
 })
 
-test('five distinct games, ties, finished ranking, rematch and no mid-match joins', () => {
+test('seven distinct games, ties, finished ranking, rematch and no mid-match joins', () => {
   const { party, host, start, code } = setup(4, catalog, false)
   start()
   const visitor = new Player(party, 'extra', epoch)
@@ -133,7 +133,7 @@ test('five distinct games, ties, finished ranking, rematch and no mid-match join
   const time = epoch + ROUNDS * duration
   party.tick(time)
   assert.equal(host.snapshot().phase, 'finished')
-  assert.ok(host.snapshot().players.every(p => p.total === 15))
+  assert.ok(host.snapshot().players.every(p => p.total === ROUNDS * 3))
   host.act({ type: 'rematch' }, time)
   assert.equal(host.snapshot().phase, 'lobby')
   assert.ok(host.snapshot().players.every(p => p.total === 0 && !p.ready))
@@ -265,23 +265,25 @@ test('reconnect to a real race releases gas and preserves seat and sequence', ()
   const action = { type: 'control', x: 0, y: 0, held: true, seq: 1, roundId: host.snapshot().roundId! } as const
   host.act(action, begin)
   party.tick(begin + 100)
-  function gas(player: Player) {
+  function heat(player: Player) {
     const snap = player.snapshot()
     assert.ok(snap.phase === 'playing' && snap.arena)
-    return (snap.arena.scene.cars as { gas: boolean }[])[0]!.gas
+    return (snap.arena.scene.oneButton as { players: { progress: number }[] }).players[0]!.progress
   }
-  assert.equal(gas(guest), true)
+  const held = heat(guest)
+  assert.ok(held > 0)
   host.disconnect(begin + 101)
   party.tick(begin + 200)
-  assert.equal(gas(guest), false)
+  assert.ok(heat(guest) < held)
   const back = new Player(party, host.id, begin + 10_000)
   assert.equal(back.snapshot().lastSeq, 1)
   back.act({ ...action, seq: 2 }, begin + 10_000)
   party.tick(begin + 10_100)
-  assert.equal(gas(guest), true)
+  assert.ok(heat(guest) > 0)
 })
 
-test('production catalog runs a five-round tournament with no repeats', () => {
+test('production catalog runs a seven-round tournament with no repeats', () => {
+  assert.equal(ROUNDS, 7)
   assert.equal(games.length, 12)
   const { party, host, start } = setup(4, games, false)
   start()
