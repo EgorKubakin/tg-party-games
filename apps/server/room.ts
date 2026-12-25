@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import {
-  INTRO_MS, MAX_PLAYERS, MIN_PLAYERS, POINTS_BY_PLACE, RECONNECT_MS, RESULTS_MS,
+  ARCADE_GAME_IDS, INTRO_MS, MAX_PLAYERS, MIN_PLAYERS, POINTS_BY_PLACE, RECONNECT_MS, RESULTS_MS,
   ROUND_MS, ROUNDS, type ClientMessage, type Engine, type Simulation, type Arena, type ErrorCode, type Game, type Room,
 } from '../../packages/shared/index.ts'
 import type { Identity } from './auth.ts'
@@ -47,7 +47,7 @@ export class MatchRoom {
   }
   private results: Room['results'] = []
 
-  constructor(code: string, owner: Identity) {
+  constructor(code: string, owner: Identity, private readonly mode?: 'arcade') {
     this.code = code
     this.host = owner.id
     this.members = [member(owner)]
@@ -108,7 +108,18 @@ export class MatchRoom {
         if (this.phase !== 'lobby') return 'BUSY'
         if (!games.length || this.members.length < MIN_PLAYERS ||
             !this.members.every(m => m.online && m.ready)) return 'NOT_READY'
-        this.order = choose(games)
+        const isArcade = (id: Game['id']) => ARCADE_GAME_IDS.some(g => g === id)
+        if (this.mode === 'arcade') {
+          this.order = ARCADE_GAME_IDS.flatMap(id => {
+            if (id === 'puck-duel' && this.members.length === 3) return []
+            const selected = games.find(g => g.id === id)
+            return selected ? [selected] : []
+          })
+          if (this.order.length < 2) return 'NOT_READY'
+        } else {
+          this.order = choose(games.filter(g => !isArcade(g.id)))
+          if (!this.order.length) return 'NOT_READY'
+        }
         this.intro(now)
         return
       case 'control': {
@@ -163,6 +174,7 @@ export class MatchRoom {
     this.started = this.nextAt
     const participants = this.members.filter(m => !m.left)
     const game = this.game
+    if (game.id === 'puck-duel' && participants.length === 3) { this.finish(); return }
     if ('create' in game) {
       this.seats = participants.map(p => p.id)
       this.simulation = game.create(seed, participants.length)
@@ -230,6 +242,7 @@ export class MatchRoom {
     const self = this.find(id)!
     const common = {
       code: this.code, hostId: this.host,
+      ...(this.mode === 'arcade' ? { mode: this.mode, matchRounds: this.order.length || (this.members.length === 3 ? 2 : 3) } : {}),
       players: this.members.map(({ id, name, online, ready, total }) => ({ id, name, online, ready, total })),
     }
     if (this.phase === 'lobby') return {

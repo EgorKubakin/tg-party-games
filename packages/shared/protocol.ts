@@ -9,7 +9,7 @@ const sequence = z.int().nonnegative()
 export const clientMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('auth'), initData: z.string().min(1).max(8192) }),
   z.strictObject({ type: z.literal('dev'), id, name }),
-  z.strictObject({ type: z.literal('create') }),
+  z.strictObject({ type: z.literal('create'), mode: z.literal('arcade').optional() }),
   z.strictObject({ type: z.literal('join'), code: roomCode }),
   z.strictObject({ type: z.literal('ready'), value: z.boolean() }),
   z.strictObject({ type: z.literal('start') }),
@@ -34,6 +34,8 @@ const result = z.strictObject({
 })
 
 const common = {
+  mode: z.literal('arcade').optional(),
+  matchRounds: z.int().min(2).max(3).optional(),
   code: roomCode,
   hostId: id,
   players: z.array(player).min(1).max(MAX_PLAYERS),

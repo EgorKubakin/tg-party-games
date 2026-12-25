@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { GameId } from '../shared/game.ts'
-import { games } from './index.ts'
+import type { ClassicGameId } from '../shared/game.ts'
+import { classicGames as games } from './index.ts'
 import { oneButtonCatalog, startOneButton } from './one-button.ts'
 
 type Scene = {
@@ -10,7 +10,7 @@ type Scene = {
   target?: [number, number]
 }
 const seed = 746
-function run(id: GameId, n = 2) {
+function run(id: ClassicGameId, n = 2) {
   const match = startOneButton(id, seed, n)
   const seq = Array.from({ length: n }, () => 0)
   const scene = () => match.view().scene.oneButton as Scene

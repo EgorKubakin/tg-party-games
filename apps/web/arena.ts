@@ -4,12 +4,15 @@ import type { State } from '../../tusa/packages/games/src/index.ts'
 import type { Control, Room } from '../../packages/shared/index.ts'
 import { el } from './ui.ts'
 import { createOneButtonArena } from './one-button.ts'
+import { createOnlineArcade, isArcadeGame } from './online-arcade.ts'
 import { oneButtonScene } from './one-button-model.ts'
 import { canvasScale, controlSender, framePainter, joystickVector } from './arena-performance.ts'
 
 type Playing = Extract<Room, { phase: 'playing' }>
 export function createArena(initial: Playing, self: string, send: (command: Control) => void) {
   const arena = initial.arena!
+  const game = initial.game
+  if (isArcadeGame(game)) return createOnlineArcade(initial, game, self, send)
   if (oneButtonScene(arena.scene)) return createOneButtonArena(initial, self, send)
   const canvas = el('canvas', 'field')
   canvas.setAttribute('aria-label', initial.title)
@@ -115,8 +118,8 @@ export function createArena(initial: Playing, self: string, send: (command: Cont
   document.addEventListener('visibilitychange', release, opts)
   let scale = 1.5
   const painter = framePainter<typeof arena>(frame => {
-    render(canvas, { id: initial.game, ms: frame.ms, done: false, scores: frame.scores,
-      scene: frame.scene as State<typeof initial.game> }, scale)
+    render(canvas, { id: game, ms: frame.ms, done: false, scores: frame.scores,
+      scene: frame.scene as State<typeof game> }, scale)
     frame.scores.forEach((value, i) => {
       const field = numbers[i]!
       if (field.textContent !== String(value)) field.textContent = String(value)

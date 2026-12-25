@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  ERROR_CODES, GAME_IDS, POINTS_BY_PLACE, ROUND_MS, ROUNDS, board, clientMessage, roomCode,
+  ERROR_CODES, GAME_IDS, CLASSIC_GAME_IDS, ARCADE_GAME_IDS, POINTS_BY_PLACE, ROUND_MS, ROUNDS, board, clientMessage, roomCode,
   serverMessage, type ClientMessage,
 } from './index.ts'
 import { fixtures, errors, examplePress } from './fixtures.ts'
@@ -12,7 +12,9 @@ test('all server examples survive the JSON round trip', () => {
   }
   assert.deepEqual(errors.map(e => e.code), ERROR_CODES)
   assert.equal(errors.length, 9)
-  assert.equal(new Set(GAME_IDS).size, 12)
+  assert.equal(new Set(CLASSIC_GAME_IDS).size, 12)
+  assert.equal(new Set(GAME_IDS).size, 15)
+  assert.deepEqual(GAME_IDS.slice(-3), [...ARCADE_GAME_IDS])
   assert.deepEqual(POINTS_BY_PLACE, [3, 2, 1, 0])
 })
 

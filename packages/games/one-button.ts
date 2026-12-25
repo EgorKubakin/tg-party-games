@@ -1,4 +1,4 @@
-import type { Control, GameId, Simulation } from '../shared/game.ts'
+import type { Control, ClassicGameId, Simulation } from '../shared/game.ts'
 import { randomFrom } from '../../tusa/packages/games/src/index.ts'
 
 const frame = 20
@@ -25,7 +25,7 @@ export const oneButtonCatalog = {
   fish: { seconds: 17, action: 'Удочка' },
   football: { seconds: 16, action: 'Удар' },
   maze: { seconds: 15, action: 'Выбрать' },
-} as const satisfies Record<GameId, Table>
+} as const satisfies Record<ClassicGameId, Table>
 
 const symbols = ['★', '●', '▲', '■'] as const
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
@@ -36,9 +36,9 @@ const rhythm: [number, number] = [0.26, 0.78]
 const jump: [number, number] = [0.47, 0.87]
 const heatMark: [number, number] = [0.5, 0.85]
 const keeper: [number, number] = [0.34, 0.66]
-const modeFor = (id: GameId) => oneButtonCatalog[id]
+const modeFor = (id: ClassicGameId) => oneButtonCatalog[id]
 
-export function startOneButton(id: GameId, seed: number, n: number): Simulation {
+export function startOneButton(id: ClassicGameId, seed: number, n: number): Simulation {
   if (!Number.isInteger(n) || n < 2 || n > 4 || !Number.isInteger(seed))
     throw new RangeError('Требуются seed и от двух до четырёх игроков')
   const rng = randomFrom(seed)

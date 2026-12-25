@@ -1,8 +1,9 @@
-import { GAME_IDS, type ArenaGame } from '../shared/index.ts'
+import { CLASSIC_GAME_IDS, ARCADE_GAME_IDS, type ArenaGame } from '../shared/index.ts'
 import { partyRules } from '../shared/party-rules.ts'
 import { oneButtonCatalog, startOneButton } from './one-button.ts'
+import { arcadeCatalog, startArcade } from './arcade.ts'
 
-export const games: readonly ArenaGame[] = GAME_IDS.map(id => {
+export const classicGames: readonly ArenaGame[] = CLASSIC_GAME_IDS.map(id => {
   const { action, seconds } = oneButtonCatalog[id]
   const [title, controls, result] = partyRules[id]
   return {
@@ -12,3 +13,10 @@ export const games: readonly ArenaGame[] = GAME_IDS.map(id => {
     create: (seed, players) => startOneButton(id, seed, players),
   }
 })
+const arcade: ArenaGame[] = ARCADE_GAME_IDS.map(id => {
+  const [title, controls, result] = partyRules[id]
+  const { action, duration } = arcadeCatalog[id]
+  return { id, title, action, duration, directions: false, rules: controls + '\n' + result,
+    create: (seed, players) => startArcade(id, seed, players) }
+})
+export const games: readonly ArenaGame[] = [...classicGames, ...arcade]

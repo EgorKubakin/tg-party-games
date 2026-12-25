@@ -81,7 +81,7 @@ export class Party {
     if (msg.type === 'create' || msg.type === 'join') {
       if (room) return peer.send({ type: 'error', code: 'BUSY' })
       if (msg.type === 'create') {
-        room = new MatchRoom(this.uniqueCode(), session.identity)
+        room = new MatchRoom(this.uniqueCode(), session.identity, msg.mode)
         this.rooms.set(room.code, room)
       } else {
         const target = this.rooms.get(msg.code)

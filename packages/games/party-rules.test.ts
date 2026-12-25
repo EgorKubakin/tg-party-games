@@ -4,7 +4,7 @@ import { GAME_IDS } from '../shared/index.ts'
 import { partyRules } from '../shared/party-rules.ts'
 import { games } from './index.ts'
 
-test('all 12 rounds use the same concise rules as the lobby guide', () => {
+test('all registered rounds use the same concise rules as the lobby guide', () => {
   assert.deepEqual(Object.keys(partyRules), [...GAME_IDS])
   for (const game of games) {
     const [title, controls, result] = partyRules[game.id]

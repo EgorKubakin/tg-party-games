@@ -3,7 +3,11 @@ import { z } from 'zod'
 import { ids } from '../../tusa/packages/games/src/model.ts'
 import type { start } from '../../tusa/packages/games/src/index.ts'
 
-export const GAME_IDS = ids
+export const CLASSIC_GAME_IDS = ids
+export type ClassicGameId = typeof CLASSIC_GAME_IDS[number]
+export const ARCADE_GAME_IDS = ['harbor-duel', 'catapult-duel', 'puck-duel'] as const
+export type ArcadeGameId = typeof ARCADE_GAME_IDS[number]
+export const GAME_IDS = [...CLASSIC_GAME_IDS, ...ARCADE_GAME_IDS] as const
 export type GameId = typeof GAME_IDS[number]
 type LegacySimulation = ReturnType<typeof start>
 export type Simulation = Omit<LegacySimulation, 'view'> & {

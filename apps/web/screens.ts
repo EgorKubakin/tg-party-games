@@ -9,22 +9,23 @@ type Results = Extract<Room, { phase: 'results' }>
 type Finished = Extract<Room, { phase: 'finished' }>
 
 export function home(invite: string | null, actions: {
-  help: () => void, create: () => void, manual: () => void, accept: () => void, dismiss: () => void, local: () => void,
+  help: () => void, create: () => void, classic: () => void, manual: () => void, accept: () => void, dismiss: () => void, local?: () => void,
 }) {
   const logo = el('img', 'hero')
   logo.src = hero
   logo.alt = 'На кнопках'
   const top = el('header', 'bar', el('span', 'live', 'В сети'), tool('Как играть', 'help', actions.help))
   const format = el('p', 'format', el('span', '', icon('people'), '2–4 игрока'),
-    el('span', '', icon('clock'), ROUNDS + ' раундов'))
+    el('span', '', icon('clock'), 'Короткие раунды'))
   const choices = invite
     ? [button('Войти в ' + invite, actions.accept, 'primary', 'play'),
       button('На главную', actions.dismiss, 'plain', 'back')]
-    : [button('Создать онлайн-комнату', actions.create, 'primary', 'plus'),
+    : [button('Создать комнату', actions.create, 'primary', 'plus'),
       button('Ввести код', actions.manual, 'secondary', 'code'),
-      button('Вдвоём на одном экране', actions.local, 'duel-entry', 'people')]
+      button('Классический матч', actions.classic, 'plain'),
+      ...(actions.local ? [button('Вдвоём на одном экране', actions.local, 'duel-entry', 'people')] : [])]
   return el('section', 'home screen', top,
-    el('div', 'splash', el('h1', '', logo), el('h2', '', invite ? 'Вас зовут в игру' : '12 игр на компанию'), format),
+    el('div', 'splash', el('h1', '', logo), el('h2', '', invite ? 'Вас зовут в игру' : 'Мини-игры на компанию'), format),
     el('div', 'choices', ...choices))
 }
 
@@ -64,14 +65,14 @@ export function lobby(room: Lobby, id: string, actions: {
     choices.append(start)
   }
   choices.append(ready)
-  const top = el('header', 'bar', el('h1', '', 'Комната'),
+  const top = el('header', 'bar', el('h1', '', room.mode === 'arcade' ? 'Аркада' : 'Комната'),
     el('div', 'row-tools', tool('Как играть', 'help', actions.help), tool('Выйти из комнаты', 'exit', actions.leave)))
   return el('section', 'screen lobby', top, ticket,
     el('div', 'roster', el('h2', '', 'Игроки ', el('span', 'count', room.players.length + ' / ' + MAX_PLAYERS)), list), choices)
 }
 
-function roundLabel(n: number) {
-  return 'Раунд ' + n + ' из ' + ROUNDS
+function roundLabel(n: number, total: number = ROUNDS) {
+  return 'Раунд ' + n + ' из ' + total
 }
 
 function ruleLines(controls: string, result: string) {
@@ -93,13 +94,13 @@ export function intro(room: Extract<Room, { phase: 'intro' }>, leave: () => void
   const [controls = '', result] = room.rules.split('\n')
   const rules = result ? ruleLines(controls, result) : el('p', 'rule', room.rules)
   const timer = el('strong', 'timer')
-  return el('section', 'screen round-intro', header(roundLabel(room.round), leave),
+  return el('section', 'screen round-intro', header(roundLabel(room.round, room.matchRounds), leave),
     el('div', 'intro', el('div', 'start-in', 'Старт через ', timer, ' с'),
       el('h2', 'large', room.title), rules))
 }
 
 export function playing(room: Extract<Room, { phase: 'playing' }>, board: HTMLElement, leave: () => void) {
-  const title = el('div', 'game-name', el('small', 'overline', roundLabel(room.round)), el('h2', '', room.title))
+  const title = el('div', 'game-name', el('small', 'overline', roundLabel(room.round, room.matchRounds)), el('h2', '', room.title))
   return el('section', 'screen play', el('header', 'bar', title, el('strong', 'timer'), tool('Выйти из комнаты', 'exit', leave)),
     el('div', 'track', el('div', 'remaining')), board)
 }
@@ -123,7 +124,7 @@ export function results(room: Results, self: string, leave: () => void) {
     el('small', 'overline', room.title),
     el('h2', 'large', mine ? mine.place + '-е место' : 'Итоги раунда'))
   if (mine) summary.append(el('p', '', 'Очки в игре: ' + mine.score + '. В зачёт матча: +' + mine.earned + '.'))
-  return el('section', 'screen results', header(roundLabel(room.round), leave), summary,
+  return el('section', 'screen results', header(roundLabel(room.round, room.matchRounds), leave), summary,
     el('div', 'roster', el('div', 'bar legend', 'Игроки', el('span', '', 'Игра / Матч')), list),
     el('div', 'next', 'Продолжим через ', el('b', 'timer')))
 }

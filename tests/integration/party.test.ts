@@ -1,4 +1,4 @@
-import { games } from '../../packages/games/index.ts'
+import { games, classicGames } from '../../packages/games/index.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Party, type Peer } from '../../apps/server/party.ts'
@@ -217,7 +217,7 @@ test('old game inputs cannot cross a round boundary', () => {
   assert.equal(host.snapshot().board?.task, '1')
 })
 
-for (const game of games) {
+for (const game of classicGames) {
   test(game.id + ' shares an arena, validates controls and ends with identical standings', () => {
     for (const n of [2, 3, 4]) {
       const { party, host, guest, start, players } = setup(n, [game])
@@ -284,7 +284,7 @@ test('reconnect to a real race releases gas and preserves seat and sequence', ()
 
 test('production catalog runs a seven-round tournament with no repeats', () => {
   assert.equal(ROUNDS, 7)
-  assert.equal(games.length, 12)
+  assert.equal(classicGames.length, 12)
   const { party, host, start } = setup(4, games, false)
   start()
   let now = epoch

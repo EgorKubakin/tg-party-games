@@ -1,5 +1,5 @@
 import { fixtures } from '../../packages/shared/fixtures.ts'
-import { GAME_IDS, type ClientMessage, type Room } from '../../packages/shared/index.ts'
+import { CLASSIC_GAME_IDS, type ClientMessage, type Room } from '../../packages/shared/index.ts'
 import { partyRules } from '../../packages/shared/party-rules.ts'
 import { oneButtonCatalog, startOneButton } from '../../packages/games/one-button.ts'
 import type { View } from './connection.ts'
@@ -33,7 +33,7 @@ export function preview(key: string) {
   if (visual) {
     const play = fixtures.playing.room
     if (play?.phase !== 'playing') throw new Error('Нет снимка игрового поля')
-    const id = GAME_IDS.find(valid => valid === visual[1]) ?? 'reaction'
+    const id = CLASSIC_GAME_IDS.find(valid => valid === visual[1]) ?? 'reaction'
     const [title, controls, result] = partyRules[id]
     const { action, seconds } = oneButtonCatalog[id]
     const players = play.players

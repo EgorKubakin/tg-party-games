@@ -53,3 +53,7 @@
 
 - Для интерфейса доступны `fixtures.welcome`, `outside`, `lobby`, `intro`, `playing`, `reconnect`, `results`, `tie`, `finished` и `pong` в объекте fixtures. Отдельно экспортированы массив errors и examplePress. Время в примерах фиксированное. Для демонстрации таймера используйте now из снимка как начальное показание часов.
 - Боевой реестр содержит 12 арен. Снимки с кнопками оставлены для независимой проверки интерфейса и протокола.
+
+### Arcade rooms
+
+Send `{"type":"create","mode":"arcade"}` to create the new mode; omitting `mode` retains classic creation. Such snapshots carry `mode:"arcade"` and `matchRounds`. The two shared-score races (harbor and catapult) work with 2–4 players; a third hockey round is included only with 2 or 4 players. All use the existing sequenced `control` message, axis x=0, y=0, with `held` transitions. The cancellation edge is `x=0,y=-1,held=false`. The server validates edges, selects the hockey receiver and computes outcomes. The arcade arena carries a public `scene:{kind,data}` and per-seat scores.

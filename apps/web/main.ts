@@ -26,6 +26,7 @@ function showRoundTrip(roundTripMs: number | null) {
 }
 let connection: Connection | undefined
 let state: View
+const localDuelPreview = import.meta.env.DEV && ['127.0.0.1', 'localhost'].includes(location.hostname)
 let localDuel: ReturnType<typeof createLocalDuel> | undefined
 let board: (ReturnType<typeof createBoard> & { roundId: string }) | undefined
 let arena: ReturnType<typeof createArena> & { roundId: string } | undefined
@@ -54,8 +55,8 @@ function help() {
   displaySheet('Как играть',
     el('ol', 'quick-guide',
       el('li', '', 'Создай комнату и отправь друзьям код или ссылку.'),
-      el('li', '', `Когда все нажмут «Готов», ведущий запустит матч. Вы сыграете ${ROUNDS} случайных игр.`),
-      el('li', '', 'В каждом раунде одна игровая кнопка: когда нажать или отпустить, подскажет экран.'),
+      el('li', '', `Когда все нажмут «Готов», ведущий запустит матч. В аркаде две или три игры, в классике — ${ROUNDS}.`),
+      el('li', '', 'У каждого своя кнопка. Перед раундом покажем правила, во время игры смотри на свою фишку и поле.'),
       el('li', '', 'За места в каждой игре дают 3, 2, 1 или 0 баллов. Побеждает тот, кто набрал больше за весь матч.')),
     screens.gameGuide(),
     button('Понятно', () => sheet.close(), 'primary'))
@@ -192,14 +193,14 @@ function connectionPanel() {
   if (status === 'replaced') return el('div', 'panel', el('h2', '', 'Игра открыта в другом окне'),
     el('p', '', 'Продолжайте там. Эту вкладку можно закрыть.'))
   if (status === 'denied') return el('div', 'panel', el('h2', '', 'Вход не выполнен'),
-    el('p', '', 'Для онлайн-игр открой мини-приложение из Telegram.'), localEntry(),
+    el('p', '', 'Для онлайн-игр открой мини-приложение из Telegram.'), ...(localDuelPreview ? [localEntry()] : []),
     button('Обновить', () => location.reload(), 'plain', 'replay'))
   const panel = el('div', 'panel', el('div', 'spinner'), el('h2', '',
     room ? 'Возвращаемся в игру' : status === 'offline' ? 'Сервер недоступен' : 'Подключаемся…'))
   if (status === 'offline') panel.append(
     el('p', '', 'Проверьте подключение. Пробуем снова автоматически.'),
     button('Повторить сейчас', () => connection?.retry(), 'secondary', 'replay'))
-  if (!room) panel.append(localEntry())
+  if (!room && localDuelPreview) panel.append(localEntry())
   return panel
 }
 
@@ -207,7 +208,8 @@ function mount() {
   const { selfId, room, startCode } = state
   if (!room) {
     return screens.home(hasInvite() ? startCode : null, {
-      create: () => send({ type: 'create' }), manual, help, dismiss: back, local: enterLocalDuel,
+      create: () => send({ type: 'create', mode: 'arcade' }), classic: () => send({ type: 'create' }),
+      manual, help, dismiss: back, local: localDuelPreview ? enterLocalDuel : undefined,
       accept: () => { if (startCode) send({ type: 'join', code: startCode }) },
     })
   }
